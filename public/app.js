@@ -64,7 +64,7 @@ function home() {
     <form id="f"><label>Атың<input id="name" maxlength="16" autocomplete="given-name" value="${esc(store.get('bunkerName'))}"></label>
       ${invited ? join + create : create + join}</form>
     <section class="rules"><h2>Қалай ойнайды</h2><ol>
-      <li>4–16 адам әрқайсысы өз телефонынан бір бөлмеге кіреді. Сайт адам санын өзі санап, бункердегі орынды есептейді.</li>
+      <li>3–16 адам әрқайсысы өз телефонынан бір бөлмеге кіреді. Сайт адам санын өзі санап, бункердегі орынды есептейді.</li>
       <li>Әркімге 8 сипаттама мен бір арнайы карта беріледі. Оларды өзіңнен басқа ешкім көрмейді.</li>
       <li>5 айналым бар. Әр айналымда кезекпен бір картаңды ашып, бункерге не үшін керек екеніңді дәлелдейсің.</li>
       <li>Талқылаудан кейін бәрі дауыс береді. Ең көп дауыс жинаған адам сыртта қалады.</li>
@@ -86,6 +86,7 @@ function lobby() {
       <img src="/api/qr?room=${S.code}" alt="Бөлмеге кіретін QR-код" width="124" height="124"></div>
     <button class="btn alt" data-do="share">Сілтемені жіберу</button>
     <div class="count"><div><p class="big">${n}</p><p class="dim">адам кірді</p></div><div><p class="big">${ok ? S.capacityPreview : '–'}</p><p class="dim">бункердегі орын</p></div></div>
+    ${h ? `<button class="btn alt" data-do="lock">${S.locked ? 'Бөлмені ашу' : 'Бөлмені жабу'}</button><p class="dim">${S.locked ? `Бөлме жабық. Тек осы ${S.players.length} адам ойнайды, басқа ешкім кіре алмайды.` : 'Бәрің жиналған соң бөлмені жапсаң, бөтен адам кіре алмайды.'}</p>` : S.locked ? '<p class="dim">Бөлме жабық, жаңа адам кіре алмайды.</p>' : ''}
     ${h ? `<div class="sets"><label>Сөйлеу уақыты<select data-set="speak">${[30, 60, 90].map((v) => opt(v, S.settings.speak, v + ' секунд')).join('')}</select></label>
       <label>Талқылау уақыты<select data-set="discuss">${[60, 120, 180, 300].map((v) => opt(v, S.settings.discuss, v / 60 + ' минут')).join('')}</select></label></div>
       <button class="btn" data-do="start" ${ok ? '' : 'disabled'}>${ok ? 'Карта таратып, бастау' : `Тағы ${S.min - n} адам керек`}</button>`
@@ -213,7 +214,7 @@ async function go(kind) {
 const actions = {
   sound: () => { sfx.toggle(); document.querySelectorAll('[data-do=sound]').forEach((b) => { b.outerHTML = soundBtn(); }); },
   create: () => go('create'),
-  start: () => act('start'), done: () => act('done'), again: () => act('again'),
+  start: () => act('start'), lock: () => act('lock', { on: !S.locked }), done: () => act('done'), again: () => act('again'),
   skip: () => act('skip', { step: S.step }),
   open: (d) => act('open', { card: d.card }),
   vote: (d) => { closeModal(); sfx.chip(); act('vote', { id: d.id }); },

@@ -4,7 +4,7 @@ const C = require('./content');
 
 const TYPE_KEYS = Object.keys(C.TYPES);
 const ROUNDS = 5;
-const MIN = 4;
+const MIN = 3;
 const MAX = 16;
 const DEAL = 11; // карта тарату анимациясының ұзақтығы, секунд
 const rnd = (n) => crypto.randomInt(n);
@@ -16,7 +16,8 @@ const shuffle = (a) => {
 };
 const err = (m) => { const e = new Error(m); e.user = true; return e; };
 
-const capacityFor = (n) => Math.floor(n / 2);
+// 3 адамда 2 орын: екеу қалғанда дауыс әрқашан тең түсер еді, сондықтан бір-ақ адам шығады.
+const capacityFor = (n) => (n === 3 ? 2 : Math.floor(n / 2));
 // Әр айналымда неше адам шығады: соңғы айналымдарға көбірек, 1-айналымда ешкім шықпайды.
 function planFor(n) {
   const plan = Array(ROUNDS).fill(0);
@@ -32,6 +33,7 @@ class Room {
     this.players = [];
     this.hostId = null;
     this.settings = { speak: 60, discuss: 120 };
+    this.locked = false;
     this.phase = 'lobby';
     this.log = [];
     this.touched = Date.now();
@@ -43,6 +45,7 @@ class Room {
   join(name) {
     name = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 16);
     if (!name) throw err('Атыңды жаз');
+    if (this.locked) throw err('Бөлме жабық. Жүргізушіден ашуын сұра');
     if (this.players.length >= MAX) throw err(`Бөлме толы: ең көбі ${MAX} адам`);
     if (this.players.some((p) => p.name.toLowerCase() === name.toLowerCase())) throw err('Мұндай ат бар, басқасын жаз');
     const p = {
@@ -71,7 +74,7 @@ class Room {
     let dirty = false;
     const gone = (p, ms) => !p.online && now - p.seen > ms;
     const before = this.players.length;
-    this.players = this.players.filter((p) => !(gone(p, 25000) && (this.phase === 'lobby' || !p.inGame)));
+    this.players = this.players.filter((p) => !(gone(p, 25000) && ((this.phase === 'lobby' && !this.locked) || (this.phase !== 'lobby' && !p.inGame))));
     if (this.players.length !== before) dirty = true;
     const host = this.get(this.hostId);
     if (!host || gone(host, 25000)) {
@@ -323,6 +326,7 @@ class Room {
         if ([60, 120, 180, 300].includes(m.discuss)) this.settings.discuss = m.discuss;
         break;
       }
+      case 'lock': needHost(); this.locked = !!m.on; break;
       case 'start': needHost(); if (this.phase !== 'lobby') throw err('Ойын басталып кеткен'); return this.start();
       case 'kick': {
         needHost();
@@ -372,7 +376,7 @@ class Room {
   view(me) {
     const n = this.players.filter((p) => p.online).length;
     const v = {
-      code: this.code, phase: this.phase, me: me.id, host: this.hostId, settings: this.settings,
+      code: this.code, phase: this.phase, me: me.id, host: this.hostId, locked: this.locked, settings: this.settings,
       min: MIN, max: MAX, online: n, capacityPreview: capacityFor(n), step: this.step(),
       left: this.deadline ? Math.max(0, this.deadline - Date.now()) : null,
       players: this.players.map((p) => ({ id: p.id, name: p.name, online: p.online, inGame: p.inGame, alive: p.alive })),

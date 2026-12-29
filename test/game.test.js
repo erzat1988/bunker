@@ -10,8 +10,8 @@ const make = (n) => {
   return r;
 };
 
-test('орын саны мен шығу жоспары 4–16 адамға сәйкес', () => {
-  for (let n = 4; n <= 16; n++) {
+test('орын саны мен шығу жоспары 3–16 адамға сәйкес', () => {
+  for (let n = 3; n <= 16; n++) {
     const plan = planFor(n);
     assert.equal(plan.reduce((a, b) => a + b), n - capacityFor(n));
     assert.equal(plan[0], 0);
@@ -19,8 +19,8 @@ test('орын саны мен шығу жоспары 4–16 адамға сә�
   }
 });
 
-test('4–16 адаммен толық ойын аяқталады, жасырын карта ағып кетпейді', () => {
-  for (let n = 4; n <= 16; n++) for (let k = 0; k < 25; k++) {
+test('3–16 адаммен толық ойын аяқталады, жасырын карта ағып кетпейді', () => {
+  for (let n = 3; n <= 16; n++) for (let k = 0; k < 25; k++) {
     const r = make(n);
     r.act(r.players[0], { type: 'start' });
     for (const t of TYPE_KEYS) if (t !== 'bio') assert.equal(new Set(r.players.map((p) => p.cards[t].text)).size, n);
@@ -76,9 +76,9 @@ test('ойыншылар ортада кетсе де ойын аяқталад�
 });
 
 test('ережелер: ерте бастау, бөтен кезек, өзіне дауыс', () => {
-  const r = make(3);
-  assert.throws(() => r.act(r.players[0], { type: 'start' }), /Кемінде 4/);
-  r.setOnline(r.join('Төртінші'), true);
+  const r = make(2);
+  assert.throws(() => r.act(r.players[0], { type: 'start' }), /Кемінде 3/);
+  r.setOnline(r.join('Үшінші'), true);
   assert.throws(() => r.act(r.players[1], { type: 'start' }), /жүргізуші/);
   r.act(r.players[0], { type: 'start' });
   assert.equal(r.phase, 'deal');
@@ -99,4 +99,19 @@ test('лоббиден кеткен адам саннан шығады, жүрг
   r.sweep(Date.now() + 30000);
   assert.equal(r.players.length, 4);
   assert.equal(r.hostId, b.id);
+});
+
+test('үш адамда екі орын; жабық бөлмеге бөтен адам кірмейді, ойыншы қайта қосыла алады', () => {
+  assert.equal(capacityFor(3), 2);
+  assert.deepEqual(planFor(3), [0, 0, 0, 0, 1]);
+  const r = make(3);
+  assert.throws(() => r.act(r.players[1], { type: 'lock', on: true }), /жүргізуші/);
+  r.act(r.players[0], { type: 'lock', on: true });
+  assert.throws(() => r.join('Бөтен'), /жабық/);
+  const p = r.players[2];
+  r.setOnline(p, false);
+  r.sweep(Date.now() + 60000);
+  assert.ok(r.byToken(p.token));
+  r.act(r.players[0], { type: 'lock', on: false });
+  assert.ok(r.join('Бөтен'));
 });
