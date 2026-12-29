@@ -81,6 +81,8 @@ test('ережелер: ерте бастау, бөтен кезек, өзіне
   r.setOnline(r.join('Төртінші'), true);
   assert.throws(() => r.act(r.players[1], { type: 'start' }), /жүргізуші/);
   r.act(r.players[0], { type: 'start' });
+  assert.equal(r.phase, 'deal');
+  r.expire();
   const other = r.players.find((p) => p.id !== r.speaker);
   assert.throws(() => r.act(other, { type: 'open', card: 'prof' }), /кезегің/);
   assert.throws(() => r.act(r.get(r.speaker), { type: 'open', card: 'bag' }), /мамандығын/);

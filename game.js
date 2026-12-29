@@ -6,6 +6,7 @@ const TYPE_KEYS = Object.keys(C.TYPES);
 const ROUNDS = 5;
 const MIN = 4;
 const MAX = 16;
+const DEAL = 11; // карта тарату анимациясының ұзақтығы, секунд
 const rnd = (n) => crypto.randomInt(n);
 const pick = (a) => a[rnd(a.length)];
 const shuffle = (a) => {
@@ -106,7 +107,8 @@ class Room {
     if (sec) { this.timer = setTimeout(() => this.expire(), sec * 1000); this.timer.unref?.(); }
   }
   expire() {
-    if (this.phase === 'speak') this.nextTurn();
+    if (this.phase === 'deal') this.startRound();
+    else if (this.phase === 'speak') this.nextTurn();
     else if (this.phase === 'discuss') this.afterDiscuss();
     else if (this.phase === 'vote') this.tally();
     else if (this.phase === 'result') this.afterResult();
@@ -131,9 +133,8 @@ class Room {
     const firstSex = rnd(2);
     const seats = shuffle(list);
     seats.forEach((p, i) => {
-      // Жынысы кезектесіп беріледі, сондықтан екеуі де ойында міндетті түрде болады
       const age = 18 + (rnd(10) < 7 ? rnd(30) : rnd(58));
-      const bio = { text: `${(i + firstSex) % 2 ? 'Әйел' : 'Ер адам'}, ${age} жас`, tags: [], sex: (i + firstSex) % 2, age };
+      const bio = { text: `${(i + firstSex) % 2 ? 'Әйел' : 'Ер адам'}, ${age} жас`, tags: [] };
       p.cards = {};
       for (const t of TYPE_KEYS) p.cards[t] = { ...(t === 'bio' ? bio : this.decks[t].pop()), open: false };
       Object.assign(p, { inGame: true, alive: true, left: false, special: specials[i], used: false, notes: [], last: null, outRound: null, immune: false, double: false, mute: false });
@@ -143,7 +144,7 @@ class Room {
     this.log = [];
     this.report = null;
     this.say(`Ойын басталды: ${n} адам, бункерде ${this.capacity} орын`);
-    this.startRound();
+    this.setPhase('deal', DEAL);
     this.changed();
   }
   startRound() {
@@ -240,11 +241,7 @@ class Room {
     };
     let got = 0, total = 0;
     const checks = Object.entries(C.CHECKS).map(([k, [title, yes, no]]) => {
-      let src;
-      if (k === 'demo') {
-        const f = (s) => team.find((p) => p.cards.bio.sex === s && p.cards.bio.age <= 45);
-        src = f(0) && f(1) ? [f(0).name, f(1).name] : [];
-      } else src = has(k);
+      const src = has(k);
       const vital = this.cat.needs.includes(k), w = vital ? 2 : 1;
       total += w; if (src.length) got += w;
       return { title, ok: src.length > 0, vital, text: src.length ? yes : no, src: src.slice(0, 3) };

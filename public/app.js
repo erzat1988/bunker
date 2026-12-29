@@ -7,6 +7,7 @@ const store = {
   set(k, v) { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} },
 };
 
+const setUrl = (u) => { try { history.replaceState(null, '', u); } catch {} };
 let sess = null, S = null, prev = null, es = null, tab = 'me', endAt = 0, lost = false, retry = null;
 const openFiles = new Set();
 
@@ -38,20 +39,21 @@ function connect() {
 }
 function leaveLocal() {
   es?.close(); es = null; clearTimeout(retry); sess = S = prev = null; lost = false; store.set('bunker', null);
-  history.replaceState(null, '', '/'); closeModal(); home();
+  setUrl('/'); closeModal(); home();
 }
 function enter(r) {
   sess = { room: r.room, token: r.token }; store.set('bunker', JSON.stringify(sess));
-  history.replaceState(null, '', '/?room=' + r.room); app.innerHTML = '<div class="lobby"><p>Қосылып жатыр…</p></div>'; connect();
+  setUrl('/?room=' + r.room); app.innerHTML = '<div class="lobby"><p>Қосылып жатыр…</p></div>'; connect();
 }
 function onState() {
+  sounds();
   const mine = S.phase === 'speak' && S.speaker === S.me;
   const was = prev && prev.phase === 'speak' && prev.speaker === prev.me;
   if (mine && !was) { tab = 'me'; navigator.vibrate?.(200); }
   if (S.phase !== prev?.phase) {
     closeModal(); 
     if (S.phase === 'vote') navigator.vibrate?.([100, 80, 100]);
-    if (S.phase === 'lobby' || prev?.phase === 'lobby' || S.phase === 'final') { scrollTo(0, 0); openFiles.clear(); }
+    if (S.phase === 'lobby' || prev?.phase === 'lobby' || S.phase === 'final' || prev?.phase === 'deal') { scrollTo(0, 0); openFiles.clear(); }
   }
   render();
 }
@@ -174,6 +176,7 @@ function finalView() {
 }
 function render() {
   if (!S) return;
+  if (S.phase === 'deal') return dealView();
   const act0 = document.activeElement, key = act0?.dataset?.do && [act0.dataset.do, act0.dataset.id, act0.dataset.tab, act0.dataset.card];
   const banner = lost ? '<div class="lost">Байланыс үзілді, қайта қосылып жатыр…</div>' : '';
   if (S.phase === 'lobby') {
@@ -185,7 +188,7 @@ function render() {
     const phase = { speak: 'Кезекпен сөйлеу', discuss: 'Талқылау', vote: 'Дауыс беру', result: 'Нәтиже' }[S.phase];
     const pane = (k, html) => `<div class="pane ${tab === k ? 'on' : ''}">${html}</div>`;
     const t = (k, n) => `<button data-do="tab" data-tab="${k}" aria-pressed="${tab === k}">${n}</button>`;
-    app.innerHTML = `${banner}<div class="top"><div class="t"><h2>${phase}</h2><p>${S.round}-айналым / ${S.rounds}, бөлме ${S.code}</p></div><div class="clock" id="clock"></div></div>
+    app.innerHTML = `${banner}<div class="top"><div class="t"><h2>${phase}</h2><p>${S.round}-айналым / ${S.rounds}, бөлме ${S.code}</p></div><div class="clock" id="clock"></div>${soundBtn()}</div>
       <main class="game">${action()}${pane('bunker', bunkerView())}${pane('all', filesView())}${pane('me', mineView())}</main>
       <nav class="tabs">${t('me', 'Картам')}${t('all', 'Ойыншылар')}${t('bunker', 'Бункер')}</nav>`;
     tick();
@@ -199,6 +202,123 @@ function tick() {
   el.classList.toggle('low', s <= 10);
 }
 setInterval(tick, 250);
+
+// ---- дыбыс (файлсыз, Web Audio арқылы жасалады) ----
+const sfx = {
+  ctx: null, on: store.get('bunkerSound') !== 'off',
+  unlock() {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return;
+    if (!this.ctx) {
+      this.ctx = new AC();
+      const n = this.ctx.sampleRate * 0.5, b = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = b.getChannelData(0);
+      for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+      this.noise = b;
+    }
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
+  },
+  toggle() { this.on = !this.on; store.set('bunkerSound', this.on ? null : 'off'); if (this.on) { this.unlock(); this.flip(); } },
+  ready() { return this.on && this.ctx && this.ctx.state === 'running'; },
+  // Қағаздың сусылы: сүзгіден өткен шу
+  hiss(at, dur, f0, f1, vol, q = 0.9) {
+    const c = this.ctx, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = q;
+    f.frequency.setValueAtTime(f0, at); f.frequency.exponentialRampToValueAtTime(f1, at + dur);
+    g.gain.setValueAtTime(0.0001, at); g.gain.exponentialRampToValueAtTime(vol, at + dur * 0.25); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    s.connect(f).connect(g).connect(c.destination); s.start(at, Math.random() * 0.2, dur + 0.02);
+  },
+  tone(at, f, dur, vol, type = 'sine', f1 = f) {
+    const c = this.ctx, o = c.createOscillator(), g = c.createGain();
+    o.type = type; o.frequency.setValueAtTime(f, at); o.frequency.exponentialRampToValueAtTime(f1, at + dur);
+    g.gain.setValueAtTime(vol, at); g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+    o.connect(g).connect(c.destination); o.start(at); o.stop(at + dur + 0.02);
+  },
+  // Карта столға сырғып барып түседі
+  deal(loud = 1) {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime, v = 0.85 + Math.random() * 0.3;
+    this.hiss(t, 0.1, 2600 * v, 5200 * v, 0.28 * loud);
+    this.hiss(t + 0.1, 0.035, 1900 * v, 900 * v, 0.55 * loud, 0.6);
+    this.tone(t + 0.1, 170 * v, 0.05, 0.18 * loud, 'sine', 90);
+  },
+  // Карта аударылады
+  flip() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime;
+    this.hiss(t, 0.07, 1800, 4200, 0.35); this.hiss(t + 0.09, 0.04, 3200, 1100, 0.7, 0.6); this.tone(t + 0.09, 190, 0.06, 0.2, 'sine', 100);
+  },
+  // Колода араластыру
+  shuffle() {
+    if (!this.ready()) return;
+    const t = this.ctx.currentTime;
+    for (const base of [0, 0.62]) for (let i = 0; i < 20; i++) this.hiss(t + base + i * 0.022 + Math.random() * 0.006, 0.02, 3000 + i * 60, 1500, 0.3, 0.7);
+  },
+  turn() { if (!this.ready()) return; const t = this.ctx.currentTime; this.tone(t, 523, 0.25, 0.16, 'triangle'); this.tone(t + 0.14, 784, 0.4, 0.16, 'triangle'); },
+  door() { if (!this.ready()) return; const t = this.ctx.currentTime; this.tone(t, 110, 0.7, 0.5, 'sine', 42); this.hiss(t, 0.3, 500, 120, 0.7, 0.6); },
+  join() { if (this.ready()) this.tone(this.ctx.currentTime, 660, 0.12, 0.1, 'triangle', 880); },
+};
+for (const ev of ['pointerdown', 'pointerup', 'keydown']) document.addEventListener(ev, () => sfx.unlock(), { passive: true });
+const soundBtn = () => `<button class="snd" data-do="sound" aria-pressed="${sfx.on}">Дыбыс: ${sfx.on ? 'қосулы' : 'өшірулі'}</button>`;
+function sounds() {
+  if (!prev) return;
+  const opened = (s) => s.players.reduce((n, p) => n + (p.cards && p.alive ? Object.values(p.cards).filter(Boolean).length : 0), 0);
+  if (S.phase === 'lobby' && prev.phase === 'lobby' && S.online > prev.online) sfx.join();
+  if (S.phase === 'result' && prev.phase !== 'result' && S.result.out) return sfx.door();
+  if (S.phase === 'final' && prev.phase !== 'final') return sfx.door();
+  if (S.phase !== 'lobby' && prev.cat && opened(S) > opened(prev)) sfx.flip();
+  if (S.phase === 'speak' && S.speaker === S.me && !(prev.phase === 'speak' && prev.speaker === prev.me)) sfx.turn();
+}
+
+// ---- карта тарату ----
+let dealRun = 0;
+function dealView() {
+  if ($('#deal')) return;
+  const seats = S.players.filter((p) => p.inGame), my = seats.findIndex((p) => p.id === S.me), n = seats.length;
+  const order = my < 0 ? seats : [...seats.slice(my), ...seats.slice(0, my)];
+  const pos = order.map((_, i) => { const a = Math.PI / 2 + (i / n) * Math.PI * 2; return [50 + 39 * Math.cos(a), 48 + 39 * Math.sin(a)]; });
+  app.innerHTML = `<main class="deal" id="deal"><div class="row"><h2 id="dealT">Колода араласып жатыр</h2>${soundBtn()}</div>
+    <div class="table" id="table"><div class="deck" id="deck"><span class="back"></span><span class="back"></span><span class="back"></span></div>
+    ${order.map((p, i) => `<div class="seat ${p.id === S.me ? 'me' : ''}" style="left:${pos[i][0]}%;top:${pos[i][1]}%"><div class="pile"></div><span>${esc(p.name)}</span></div>`).join('')}</div>
+    <div class="hand" id="hand"></div></main>`;
+  runDeal(++dealRun, n);
+}
+async function runDeal(run, n) {
+  const until = endAt, wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const live = () => run === dealRun && S?.phase === 'deal' && $('#deal');
+  const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const full = until - performance.now() > 9500; // кеш қосылған адамға бірден қолындағы карталары көрсетіледі
+  if (full && !calm) {
+    sfx.shuffle();
+    const [a, , c] = $('#deck').children;
+    for (const [el, d] of [[a, -1], [c, 1]]) el.animate([{ transform: 'none' }, { transform: `translateX(${d * 34}px) rotate(${d * 9}deg)` }, { transform: 'none' }], { duration: 560, iterations: 2, easing: 'ease-in-out' });
+    await wait(1250); if (!live()) return;
+    $('#dealT').textContent = 'Карта таратылып жатыр';
+    const piles = [...document.querySelectorAll('.pile')], total = n * 9, gap = Math.min(95, 4600 / total);
+    const t0 = performance.now(); let done = 0, lastSound = 0;
+    while (done < total) {
+      const due = Math.min(total, Math.floor((performance.now() - t0) / gap) + 1);
+      for (; done < due; done++) throwCard(piles[done % n], done);
+      if (performance.now() - lastSound > 62) { sfx.deal(); lastSound = performance.now(); }
+      await wait(Math.max(12, gap)); if (!live()) return;
+    }
+    $('#deck').style.visibility = 'hidden';
+    await wait(350); if (!live()) return;
+  }
+  if (!S.mine) { $('#dealT').textContent = 'Карталар таратылды'; return; }
+  $('#dealT').textContent = 'Сенің карталарың';
+  $('#table').hidden = true;
+  $('#hand').innerHTML = Object.entries(S.mine.cards).map(([k, c]) => `<div class="hc"><div class="in"><span class="back"></span><div class="card"><small>${S.types[k]}</small><b>${esc(c.text)}</b></div></div></div>`).join('');
+  await wait(450);
+  for (const el of document.querySelectorAll('.hc')) { if (!live()) return; el.classList.add('up'); sfx.flip(); await wait(210); }
+}
+function throwCard(pile, i) {
+  const el = document.createElement('span'); el.className = 'back';
+  const rot = (Math.random() - 0.5) * 26; el.style.transform = `rotate(${rot}deg)`;
+  pile.append(el);
+  while (pile.children.length > 5) pile.firstChild.remove();
+  const a = $('#deck').getBoundingClientRect(), b = pile.getBoundingClientRect();
+  el.animate([{ transform: `translate(${a.left - b.left}px,${a.top - b.top}px) rotate(${rot - 200}deg)` }, { transform: `rotate(${rot}deg)` }], { duration: 230, easing: 'cubic-bezier(.2,.7,.3,1)' });
+}
 
 // ---- терезелер ----
 let modalFrom = null;
@@ -217,6 +337,7 @@ async function go(kind) {
   try { enter(await post(kind, { name, room })); } catch (e) { toast(e.message); }
 }
 const actions = {
+  sound: () => { sfx.toggle(); document.querySelectorAll('[data-do=sound]').forEach((b) => { b.outerHTML = soundBtn(); }); },
   create: () => go('create'),
   start: () => act('start'), done: () => act('done'), again: () => act('again'),
   skip: () => act('skip', { step: S.step }),

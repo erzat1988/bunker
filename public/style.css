@@ -133,6 +133,26 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-size
 #toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:var(--paper);color:var(--ink);padding:12px 18px;border-radius:var(--r);font-weight:600;z-index:30;opacity:0;pointer-events:none;transition:opacity .2s;width:max-content;max-width:90vw}
 #toast.on{opacity:1}
 .lost{background:var(--red);color:#fff;text-align:center;padding:8px;font-size:15px}
+[hidden]{display:none!important}
+.snd{background:none;border:0;min-height:44px;color:var(--dim);font-size:14px;padding:0 4px;white-space:nowrap}
+.snd:hover{color:var(--chalk)}
+.back{display:block;width:44px;height:62px;border-radius:5px;border:3px solid var(--paper);background:repeating-linear-gradient(45deg,var(--red) 0 5px,#a92c19 5px 10px);box-shadow:0 1px 3px #0007}
+.deal{max-width:760px;margin:auto;min-height:100dvh;padding:max(14px,env(safe-area-inset-top)) 16px 20px;display:grid;grid-template-rows:auto 1fr;gap:12px;overflow:hidden}
+.deal .row{justify-content:space-between}
+.table{position:relative;height:min(72dvh,640px);align-self:center}
+.deck{position:absolute;left:50%;top:48%;width:44px;height:62px;margin:-31px 0 0 -22px}
+.deck .back{position:absolute;inset:0}.deck .back:nth-child(2){top:-3px}.deck .back:nth-child(3){top:-6px}
+.seat{position:absolute;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:6px;width:84px}
+.seat span:last-child{font-size:14px;font-weight:600;max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.seat.me>span{color:var(--signal)}
+.pile{position:relative;width:44px;height:62px}.pile .back{position:absolute;inset:0;will-change:transform}
+.hand{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;align-content:center;perspective:900px}
+.hand:empty{display:none}
+@media(min-width:640px){.hand{grid-template-columns:repeat(4,1fr)}}
+.hc .in{display:grid;transform-style:preserve-3d;transition:transform .38s;transform:rotateY(180deg)}
+.hc.up .in{transform:none}
+.hc .in>*{grid-area:1/1;width:100%;height:100%;min-height:112px;backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.hc .back{transform:rotateY(180deg)}
 @keyframes flip{from{transform:rotateX(80deg);opacity:0}}
 .flip{animation:flip .35s ease-out}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
