@@ -1,0 +1,17 @@
+{
+  "name": "bunker-kz",
+  "version": "1.0.0",
+  "private": true,
+  "description": "«Бункер» үстел ойынының қазақша онлайн нұсқасы",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "qrcode-generator": "^2.0.4"
+  }
+}
