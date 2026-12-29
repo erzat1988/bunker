@@ -143,6 +143,8 @@ class Room {
     this.round = 0;
     this.log = [];
     this.report = null;
+    this.event = null;
+    this.eventN = this.eventN || 0;
     this.say(`Ойын басталды: ${n} адам, бункерде ${this.capacity} орын`);
     this.setPhase('deal', DEAL);
     this.changed();
@@ -301,6 +303,7 @@ class Room {
       case 'shuffle_hobby': mix('hobby'); break;
     }
     p.used = true;
+    this.event = { n: ++this.eventN, by: p.id, to: t ? t.id : null, title: s.title, text: s.text };
     this.say(`${p.name} арнайы карта қолданды: «${s.title}»${t ? ` → ${t.name}` : ''}`);
     if (s.id === 'expose') {
       this.open(t, pick(this.hidden(t)));
@@ -380,7 +383,7 @@ class Room {
       types: C.TYPES, round: this.round, rounds: ROUNDS, plan: this.plan, capacity: this.capacity, startCount: this.startCount,
       cat: { name: this.cat.name, text: this.cat.text, months: this.cat.months, left: this.cat.left },
       facts: this.facts.map((f, i) => (i < this.round || this.phase === 'final' ? f.text : null)),
-      toElim: this.toElim, speaker: this.speaker, opened: this.opened,
+      toElim: this.toElim, speaker: this.speaker, opened: this.opened, order: this.order, event: this.event,
     });
     v.players.forEach((o, i) => {
       const p = this.players[i];

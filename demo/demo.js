@@ -1,7 +1,7 @@
 'use strict';
 // Серверсіз сынақ: сол ойын логикасы браузерде жүреді, қалған ойыншылар — боттар.
 {
-  const NAMES = ['Айгерім', 'Нұрлан', 'Әсел', 'Бекзат', 'Гүлнұр'];
+  const NAMES = window.DEMO_NAMES || ['Айгерім', 'Нұрлан', 'Әсел', 'Бекзат', 'Гүлнұр'];
   let room = null, me = null, streams = [], timers = [];
   const later = (ms, fn) => timers.push(setTimeout(fn, ms));
   const rand = (a) => a[Math.floor(Math.random() * a.length)];

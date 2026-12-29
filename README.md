@@ -9,6 +9,6 @@ npm test
 ```
 
 - `content.js`: барлық карта, апат, бункер дерегі. Жаңа карта қосу үшін тізімге жол қосыңыз.
-- `game.js`: ойын ережесі. `server.js`: HTTP және SSE сервері. `public/`: интерфейс.
+- `game.js`: ойын ережесі. `server.js`: HTTP және SSE сервері. `public/table.js`: ойын үстелі, `public/app.js`: қалған беттер мен дыбыс.
 - Бөлмелер сервер жадында сақталады, сервер қайта қосылса, жүріп жатқан ойындар жойылады. Сондықтан тек бір дана (instance) іске қосыңыз.
-- Қаріптер: Golos Text және Fira Sans Extra Condensed (SIL Open Font License).
+- Қаріптер: Golos Text және Oswald (SIL Open Font License).
