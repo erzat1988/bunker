@@ -2,3 +2,4 @@ node_modules/
 *.log
 demo/dist/
 demo/stil/
+release/

@@ -127,4 +127,4 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 400, { error: e.user ? e.message : 'Қате сұрау' }); else res.end();
   }
 });
-server.listen(PORT, () => console.log(`Бункер: http://localhost:${PORT}`));
+server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Бункер: http://localhost:${PORT}`));
