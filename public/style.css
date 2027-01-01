@@ -138,4 +138,10 @@ background:var(--paper),linear-gradient(155deg,#f6ecd8,#dccba9);box-shadow:inset
 .news b{font:700 clamp(34px,9vw,56px)/1.05 var(--head);color:var(--gold)}.news span{font-size:18px;font-weight:600}
 .news.hot{background:#a92f22f7;border-color:#fff3df}.news.hot b{color:#fff}
 @keyframes news{0%{opacity:0;transform:scaleY(.2)}10%,84%{opacity:1;transform:none}100%{opacity:0}}
+
+/* басты беттегі таңдау */
+.picks{display:grid;gap:12px;justify-self:center;align-self:center;width:min(100%,340px)}.picks .btn{min-height:62px;font-size:20px}
+.home form h2{font-size:30px}.home form .x{justify-self:center}.home .hero .door{width:min(58vw,300px)}
+@media(max-width:799px) and (max-height:720px){.home .hero .door{width:118px}.home h1{font-size:68px}.home{gap:18px}}
+@media(max-width:799px){.formed .door,.formed .lead{display:none}.formed h1{font-size:56px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

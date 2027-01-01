@@ -52,24 +52,29 @@ function onState() {
 }
 
 // ---- беттер ----
-function home() {
+// mode: '' — таңдау, 'create' — бөлме ашу, 'join' — бөлмеге кіру
+function home(mode) {
   T.unmount(); Intro.unmount();
   const code = new URLSearchParams(location.search).get('room') || '';
   const invited = /^\d{4}$/.test(code);
-  const create = `<button class="btn ${invited ? 'alt' : ''}" type="button" data-do="create">Жаңа ойын ашу</button>`;
-  const join = `<div class="join"><label>Бөлме коды<input class="code" id="code" inputmode="numeric" maxlength="4" autocomplete="off" value="${invited ? code : ''}"></label>
-    <button class="btn ${invited ? '' : 'alt'}" type="submit">Ойынға кіру</button></div>`;
-  app.innerHTML = `<main class="home">
+  if (typeof mode !== 'string') mode = invited ? 'join' : '';
+  const name = `<label>Атың<input id="name" maxlength="16" autocomplete="given-name" value="${esc(store.get('bunkerName'))}"></label>`;
+  const back = '<button class="x" type="button" data-do="home">Артқа</button>';
+  const pick = '<div class="picks"><button class="btn" data-do="openForm">Бөлме ашу</button><button class="btn alt" data-do="joinForm">Бөлмеге кіру</button></div>';
+  const form = mode === 'create'
+    ? `<form id="f" data-mode="create"><h2>Бөлме ашу</h2>${name}<button class="btn" type="submit">Бөлме ашу</button>${back}</form>`
+    : `<form id="f" data-mode="join"><h2>Бөлмеге кіру</h2><label>Бөлме коды<input class="code" id="code" inputmode="numeric" maxlength="4" autocomplete="off" placeholder="0000" value="${invited ? code : ''}"></label>${name}<button class="btn" type="submit">Бөлмеге кіру</button>${back}</form>`;
+  app.innerHTML = `<main class="home ${mode ? 'formed' : ''}">
     <a class="games" href="/">← Басқа ойындар</a>
     <div class="hero">${DOOR}<h1>Бункер</h1><p class="lead">Апат болды, ал бункерде топтың жартысына ғана орын бар. Кім кіреді?</p></div>
-    <form id="f"><label>Атың<input id="name" maxlength="16" autocomplete="given-name" value="${esc(store.get('bunkerName'))}"></label>
-      ${invited ? join + create : create + join}</form>
+    ${mode ? form : pick}
     <section class="rules"><h2>Қалай ойнайды</h2><ol>
-      <li>3–16 адам әрқайсысы өз телефонынан бір бөлмеге кіреді. Сайт адам санын өзі санап, бункердегі орынды есептейді.</li>
+      <li>Бір адам бөлме ашады, қалғандары сол бөлмеге өз телефонынан кіреді. 3–16 адам ойнай алады.</li>
       <li>Әркімге 8 сипаттама мен бір арнайы карта беріледі. Оларды өзіңнен басқа ешкім көрмейді.</li>
       <li>5 айналым бар. Әр айналымда кезекпен бір картаңды ашып, бункерге не үшін керек екеніңді дәлелдейсің.</li>
       <li>Талқылаудан кейін бәрі дауыс береді. Ең көп дауыс жинаған адам сыртта қалады.</li>
       <li>Соңында сайт бункерге кіргендердің аман қалу мүмкіндігін талдайды.</li></ol></section></main>`;
+  if (mode) { const el = mode === 'join' && !$('#code').value ? $('#code') : $('#name').value ? null : $('#name'); el?.focus(); }
 }
 const DOOR = (() => {
   const ring = Array.from({ length: 12 }, (_, i) => `<circle cx="${(200 + 150 * Math.cos(i * Math.PI / 6)).toFixed(1)}" cy="${(200 + 150 * Math.sin(i * Math.PI / 6)).toFixed(1)}" r="7" fill="#6d6a66" stroke="#1a1817" stroke-width="2"/>`).join('');
@@ -212,7 +217,7 @@ function confirmBox(title, text, yes, fn) {
 }
 
 async function go(kind) {
-  const name = $('#name').value.trim(), room = $('#code').value.trim();
+  const name = $('#name').value.trim(), room = $('#code')?.value.trim();
   if (!name) { toast('Алдымен атыңды жаз'); return $('#name').focus(); }
   if (kind === 'join' && !/^\d{4}$/.test(room)) { toast('4 таңбалы бөлме кодын жаз'); return $('#code').focus(); }
   store.set('bunkerName', name);
@@ -220,7 +225,7 @@ async function go(kind) {
 }
 const actions = {
   sound: () => { sfx.toggle(); document.querySelectorAll('[data-do=sound]').forEach((b) => { b.outerHTML = soundBtn(); }); },
-  create: () => go('create'),
+  create: () => go('create'), openForm: () => home('create'), joinForm: () => home('join'), home: () => home(''),
   start: () => act('start'), lock: () => act('lock', { on: !S.locked }), done: () => act('done'), again: () => act('again'),
   skip: () => act('skip', { step: S.step }),
   open: (d) => act('open', { card: d.card }),
@@ -248,7 +253,7 @@ document.addEventListener('click', (e) => {
   if (e.target.id === 'modal') return closeModal();
   const b = e.target.closest('[data-do]'); if (b && !b.disabled) actions[b.dataset.do](b.dataset);
 });
-document.addEventListener('submit', (e) => { e.preventDefault(); go(/^\d{4}$/.test($('#code').value.trim()) ? 'join' : 'create'); });
+document.addEventListener('submit', (e) => { e.preventDefault(); go(e.target.dataset.mode); });
 document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (k) act('settings', { [k]: k === 'intro' ? e.target.value : +e.target.value }); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess && (!es || es.readyState === 2 || lost)) connect(); });

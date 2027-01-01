@@ -35,7 +35,7 @@
       NAMES.filter((n) => n.toLowerCase() !== me.name.toLowerCase()).forEach((n, i) => later(900 + i * 700, () => { if (room === r && r.phase === 'lobby') r.setOnline(r.join(n), true); }));
       return { room: '1234', token: me.token };
     },
-    join() { throw Object.assign(new Error('Бұл сынақ нұсқасы: «Жаңа ойын ашу» батырмасын бас'), { user: true }); },
+    join() { throw Object.assign(new Error('Бұл сынақ нұсқасы: «Бөлме ашу» батырмасын бас'), { user: true }); },
     act(m) { if (!room || !me) throw new Error('Бөлме жоқ'); room.act(me, m); if (m.type === 'leave') reset(); return { ok: true }; },
   };
   const realFetch = window.fetch.bind(window);
