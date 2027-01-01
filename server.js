@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const qrcode = require('qrcode-generator');
 const { Room } = require('./game');
 const { mountPana } = require('./pana/server.cjs');
+const party = require('./party');
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -18,6 +19,9 @@ const files = new Map();
     else files.set('/' + path.relative(PUB, full).split(path.sep).join('/'), { body: fs.readFileSync(full), type: MIME[path.extname(f.name)] || 'application/octet-stream' });
   }
 })(PUB);
+// Бес шағын ойынның беттері: /sal-da-tap, /artyq-soz, /kimmin, /bir-arip, /suret-tizbegi
+for (const [p, html] of party.pages(files.get('/party/page.html').body.toString())) files.set(p, { body: html, type: MIME['.html'] });
+files.delete('/party/page.html');
 
 const rooms = new Map();
 const streams = new Map(); // token -> Set<res>
@@ -72,7 +76,8 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
   try {
-    if (url.pathname === '/healthz') return json(res, 200, { ok: true, playing: [...rooms.values()].filter((r) => !['lobby', 'final'].includes(r.phase) && r.players.some((p) => p.online)).length });
+    if (url.pathname === '/healthz') return json(res, 200, { ok: true, playing: [...rooms.values()].filter((r) => !['lobby', 'final'].includes(r.phase) && r.players.some((p) => p.online)).length + party.playing() });
+    if (url.pathname.startsWith('/party/api/')) return await party.handler(req, res, url);
 
     if (url.pathname === '/api/events') {
       const room = rooms.get(url.searchParams.get('room'));

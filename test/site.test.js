@@ -20,6 +20,12 @@ test('ойын таңдау, ескі сілтемелер және екі ой�
   assert.equal((await get(asset)).status, 200);
   assert.equal((await get('/pana/b/123456')).status, 200);
   assert.match((await get('/pana/socket.io/?EIO=4&transport=polling')).text, /"sid"/);
+  for (const p of ['sal-da-tap', 'artyq-soz', 'kimmin', 'bir-arip', 'suret-tizbegi']) {
+    assert.match((await get('/')).text, new RegExp(`href="/${p}"`));
+    assert.match((await get('/' + p + '?room=1234')).text, new RegExp(`data-game="${p}"`));
+    assert.equal((await get(`/party/art/${p}.svg`)).status, 200);
+  }
+  assert.equal((await get('/party/page.html')).status, 404);
   assert.equal((await get('/panama')).status, 404);
   assert.equal((await get('/pana/../server.js')).status, 404);
   assert.equal((await get('/healthz')).status, 200);

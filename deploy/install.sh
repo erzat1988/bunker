@@ -47,7 +47,7 @@ fi
 step "Ойын файлдары"
 id bunker >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin bunker
 rm -rf "$APP.new" && mkdir -p "$APP.new"
-cp -r "$SRC"/{server.js,game.js,content.js,package.json,public,pana,node_modules} "$APP.new/"
+cp -r "$SRC"/{server.js,game.js,content.js,package.json,public,pana,party,node_modules} "$APP.new/"
 chown -R root:root "$APP.new" && chmod -R a+rX "$APP.new"
 rm -rf "$APP.old"; [ ! -d "$APP" ] || mv "$APP" "$APP.old"
 mv "$APP.new" "$APP"

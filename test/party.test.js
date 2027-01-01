@@ -1,0 +1,144 @@
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { GAMES } = require('../party');
+const { fold, near, mentions, Canvas } = require('../party/util');
+
+const io = { state() {}, ops() {}, canvas() {} };
+function room(slug, n, set = {}) {
+  const r = new GAMES[slug](slug, '1234', io);
+  const ps = Array.from({ length: n }, (_, i) => { const p = r.join('Ойыншы' + i); r.setOnline(p, true); return p; });
+  Object.assign(r.settings, set);
+  r.act(ps[0], { type: 'start' });
+  return { r, ps };
+}
+const json = (r, p) => JSON.stringify(r.view(p));
+
+test('сөз салыстыру', () => {
+  assert.equal(fold('Құлпынай!'), fold('кулпынай'));
+  assert.ok(near('карбыз', 'карбыс') && near('карбы', 'карбыз') && !near('алма', 'анар'));
+  assert.ok(mentions('бұл ай ғой', 'ай') && !mentions('айналады', 'ай') && mentions('шаңғымен', 'шаңғы'));
+  const c = new Canvas();
+  assert.ok(c.apply(['b', 1, 1, 5, 5]) && c.apply(['p', 6, 6]) && !c.apply(['p', 9999, 1]) && !c.apply(['b', 99, 1, 5, 5]));
+  assert.ok(Canvas.valid(c.strokes) && !Canvas.valid([[1, 1, ['<', 2]]]));
+});
+
+test('ортақ ереже: ойыншы саны, жүргізуші, бөтен әрекет', () => {
+  const r = new GAMES['artyq-soz']('artyq-soz', '1', io);
+  const a = r.join('А'), b = r.join('Б'); r.setOnline(a, true); r.setOnline(b, true);
+  assert.throws(() => r.act(a, { type: 'start' }), /Кемінде 4/);
+  assert.throws(() => r.act(b, { type: 'start' }), /жүргізуші/);
+  assert.throws(() => r.join('а'), /Мұндай ат/);
+  r.remove(a); assert.equal(r.hostId, b.id);
+});
+
+test('Сал да тап: сөз жасырын, ұпай, суретші ауысады', () => {
+  const { r, ps } = room('sal-da-tap', 3, { laps: 1 });
+  const seen = new Set();
+  while (r.phase !== 'final') {
+    const d = r.get(r.drawer), others = ps.filter((p) => p !== d); seen.add(d.id);
+    assert.ok(!r.view(others[0]).g.options);
+    const word = r.options[0]; r.act(d, { type: 'choose', word });
+    assert.ok(!json(r, others[0]).includes(`"${word}"`)); assert.equal(r.view(d).g.word, word);
+    r.act(d, { type: 'ops', ops: [['b', 1, 1, 10, 10], ['p', 20, 20]] }); assert.equal(r.canvas.strokes.length, 1);
+    r.act(others[0], { type: 'ops', ops: [['c']] }); assert.equal(r.canvas.strokes.length, 1);
+    assert.throws(() => r.act(d, { type: 'chat', text: word }), /Суретші/);
+    r.act(others[0], { type: 'chat', text: word.toUpperCase() });
+    assert.ok(!r.view(others[1]).chat.some((c) => fold(c.text) === fold(word)));
+    r.act(others[1], { type: 'chat', text: word });
+    assert.equal(r.phase, 'reveal'); r.expire();
+  }
+  assert.equal(seen.size, 3); assert.ok(ps.every((p) => p.score > 200)); r.destroy();
+});
+test('Сал да тап: суретші шықса, айналым жалғасады', () => {
+  const { r } = room('sal-da-tap', 4);
+  const d = r.get(r.drawer); r.act(d, { type: 'leave' });
+  assert.notEqual(r.drawer, d.id); assert.equal(r.phase, 'choose'); r.destroy();
+});
+
+test('Артық сөз: бір адамда ғана басқа сөз, дауыс, ұпай', () => {
+  const { r, ps } = room('artyq-soz', 5, { rounds: 2 });
+  for (let k = 0; k < 2; k++) {
+    const words = ps.map((p) => r.view(p).g.word), cnt = words.filter((w) => w === r.words.odd).length;
+    assert.equal(cnt, 1);
+    assert.ok(!json(r, ps.find((p) => p.id === r.odd)).includes(`"${r.words.common}"`)); assert.ok(!r.view(ps[0]).g.res && !('odd' in r.view(ps[0]).g));
+    ps.forEach((p) => r.act(p, { type: 'ok' }));
+    assert.equal(r.phase, 'clue');
+    while (r.phase === 'clue') {
+      const p = r.get(r.order[r.turn]), q = ps.find((x) => x !== p);
+      r.act(q, { type: 'clue', text: 'бөтен' });
+      assert.throws(() => r.act(p, { type: 'clue', text: r.view(p).g.word }), /Сөздің өзін/);
+      r.act(p, { type: 'clue', text: 'ишара' });
+    }
+    assert.equal(r.clues.length, 5); ps.forEach((p) => r.act(p, { type: 'ok' })); assert.equal(r.phase, 'vote');
+    assert.throws(() => r.act(ps[0], { type: 'vote', id: ps[0].id }));
+    const other = ps.find((p) => p.id !== r.odd).id;
+    ps.forEach((p) => r.act(p, { type: 'vote', id: k === 0 ? (p.id === r.odd ? other : r.odd) : (p.id === other ? r.odd : other) }));
+    assert.equal(r.res.found, k === 0);
+    const sum = ps.reduce((s, p) => s + p.score, 0); assert.equal(sum, k === 0 ? 4 : 6);
+    ps.forEach((p) => r.act(p, { type: 'ok' }));
+  }
+  assert.equal(r.phase, 'final'); r.destroy();
+});
+
+test('Кіммін?: өз кейіпкерің көрінбейді, иә/жоқ, жауап', () => {
+  const { r, ps } = room('kimmin', 3);
+  for (const p of ps) { const h = r.view(p).g.heroes; assert.ok(!(p.id in h)); assert.equal(Object.keys(h).length, 2); assert.ok(!json(r, p).includes(p.hero)); }
+  const cur = () => r.get(r.cur.id), rest = () => ps.filter((p) => p !== cur());
+  const a = cur(); r.act(a, { type: 'ask', text: 'Мен еркекпін бе?' }); assert.equal(r.phase, 'answer');
+  rest().forEach((p) => r.act(p, { type: 'answer', v: 'yes' })); assert.equal(r.phase, 'shown'); r.expire(); assert.equal(cur(), a);
+  r.act(a, { type: 'ask', text: 'Мен құспын ба?' }); rest().forEach((p) => r.act(p, { type: 'answer', v: 'no' })); r.expire(); assert.notEqual(cur(), a);
+  const b = cur(); r.act(b, { type: 'guess', text: 'мүлде басқа' }); assert.equal(r.cur.ok, false); r.expire();
+  while (r.phase !== 'final') { const c = cur(); r.act(c, { type: 'guess', text: c.names.at(-1).toLowerCase() }); assert.ok(c.done); r.expire(); }
+  assert.deepEqual(ps.map((p) => p.score).sort(), [1, 2, 3]); r.destroy();
+});
+test('Кіммін?: айналым шегінен кейін бітеді', () => {
+  const { r } = room('kimmin', 3, { laps: 6 });
+  let n = 0; while (r.phase !== 'final' && n < 100) { r.expire(); n++; }
+  assert.equal(n, 18); r.destroy();
+});
+
+test('Бір әріп: бірегей 10, қайталанса 5, қате әріп 0, дауыспен алып тастау', () => {
+  const { r, ps } = room('bir-arip', 3, { rounds: 3 });
+  r.letter = 'Қ'; r.expire();
+  const A = [{ city: 'Қарағанды', name: 'Қанат', animal: 'қой', food: 'қымыз' }, { city: 'қарағанды', name: 'Қайрат', animal: 'қоян', food: 'Қққ' }, { city: 'Алматы', name: '', animal: 'қой', food: '' }];
+  ps.forEach((p, i) => r.act(p, { type: 'save', ans: A[i], done: true }));
+  assert.equal(r.phase, 'review');
+  const t = () => r.view(ps[0]).g.table;
+  assert.equal(t()[ps[0].id].city.pts, 5); assert.equal(t()[ps[0].id].name.pts, 10); assert.equal(t()[ps[2].id].city.pts, 0);
+  r.act(ps[0], { type: 'no', id: ps[1].id, cat: 'food' }); assert.equal(t()[ps[1].id].food.pts, 10);
+  r.act(ps[2], { type: 'no', id: ps[1].id, cat: 'food' }); assert.equal(t()[ps[1].id].food.pts, 0);
+  ps.forEach((p) => r.act(p, { type: 'ok' }));
+  assert.deepEqual(ps.map((p) => p.score), [30, 25, 5]); r.destroy();
+});
+test('Бір әріп: автосақтау «дайын» белгісін өшірмейді, басқаның жауабы көрінбейді', () => {
+  const { r, ps } = room('bir-arip', 2); r.expire();
+  r.act(ps[0], { type: 'save', ans: { city: 'Құпия' }, done: true }); r.act(ps[0], { type: 'save', ans: { city: 'Құпия' } });
+  assert.ok(r.ok[ps[0].id]); assert.ok(!json(r, ps[1]).includes('Құпия')); r.destroy();
+});
+
+test('Сурет тізбегі: әр қадамда тізбек келесі адамға өтеді', () => {
+  for (const n of [3, 4, 5, 12]) {
+    const { r, ps } = room('suret-tizbegi', n);
+    assert.equal(r.steps, n === 12 ? 9 : n % 2 ? n : n - 1);
+    for (let s = 0; s < r.steps; s++) {
+      assert.equal(r.phase, s === 0 ? 'write' : s % 2 ? 'sketch' : 'tell');
+      ps.forEach((p) => r.act(p, r.phase === 'sketch' ? { type: 'work', pic: [[1, 1, [1, 1]]], done: true } : { type: 'work', text: p.name + s, done: true }));
+    }
+    assert.equal(r.phase, 'show');
+    for (const c of r.chains) { assert.equal(c.length, r.steps); assert.equal(new Set(c.map((e) => e.by)).size, r.steps); assert.equal(c.at(-1).kind, 'text'); }
+    let k = 0; while (r.phase === 'show') { r.act(ps[0], { type: 'next' }); k++; }
+    assert.equal(k, n * r.steps); r.destroy();
+  }
+});
+test('Сурет тізбегі: біреу үлгермесе не шықса да жалғасады', () => {
+  const { r, ps } = room('suret-tizbegi', 4);
+  r.expire(); r.act(ps[1], { type: 'leave' }); r.expire();
+  const w = ps.filter((p) => p !== ps[1]); assert.equal(r.phase, 'tell');
+  for (const p of w) assert.equal(r.view(p).g.from.kind, 'text');
+  w.forEach((p) => r.act(p, { type: 'work', text: 'бірдеңе', done: true })); assert.equal(r.phase, 'show'); r.destroy();
+});
+test('кешіккен сұрау келесі кезеңге түспейді', () => {
+  const { r, ps } = room('artyq-soz', 4), seq = r.seq; r.expire();
+  const p = r.get(r.order[0]); r.act(p, { type: 'clue', text: 'х', seq }); assert.equal(r.clues.length, 0); r.destroy();
+});
