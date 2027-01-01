@@ -5,6 +5,7 @@ COPY package*.json ./
 RUN npm ci --omit=dev
 COPY server.js game.js content.js ./
 COPY public ./public
+COPY pana ./pana
 USER node
 ENV PORT=8080
 EXPOSE 8080

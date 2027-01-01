@@ -47,7 +47,7 @@ fi
 step "Ойын файлдары"
 id bunker >/dev/null 2>&1 || useradd --system --no-create-home --shell /usr/sbin/nologin bunker
 rm -rf "$APP.new" && mkdir -p "$APP.new"
-cp -r "$SRC"/{server.js,game.js,content.js,package.json,public,node_modules} "$APP.new/"
+cp -r "$SRC"/{server.js,game.js,content.js,package.json,public,pana,node_modules} "$APP.new/"
 chown -R root:root "$APP.new" && chmod -R a+rX "$APP.new"
 rm -rf "$APP.old"; [ ! -d "$APP" ] || mv "$APP" "$APP.old"
 mv "$APP.new" "$APP"
@@ -96,6 +96,15 @@ server {
         proxy_set_header Host \$host;
         proxy_set_header X-Forwarded-Proto \$scheme;
         proxy_buffering off;
+        proxy_read_timeout 1h;
+    }
+    # «Пана» ойынының WebSocket қосылымы
+    location /pana/socket.io/ {
+        proxy_pass http://127.0.0.1:$PORT;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade \$http_upgrade;
+        proxy_set_header Connection "upgrade";
+        proxy_set_header Host \$host;
         proxy_read_timeout 1h;
     }
     # Бір Wi-Fi-дан 16 адам қатар кіре алады, бірақ бөлмені жаппай ашуға болмайды

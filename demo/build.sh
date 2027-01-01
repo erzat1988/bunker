@@ -4,7 +4,7 @@ cd "$(dirname "$0")/.." && rm -rf demo/dist && mkdir -p demo/dist/fonts demo/dis
 cp public/app.js public/table.js public/intro.js public/icon.svg demo/demo.js demo/dist/ && cp public/fonts/* demo/dist/fonts/
 sed 's#url(/fonts/#url(fonts/#g' public/style.css > demo/dist/style.css
 cat >> demo/dist/style.css <<'C'
-.ticket,.join,[data-do=share]{display:none!important}
+.games,.ticket,.join,[data-do=share]{display:none!important}
 .demo{font-size:14px;color:var(--dim);text-align:center;padding:8px 16px;background:#0c0a0a}
 C
 { echo '{ const module = {};'; cat content.js; echo 'window.BunkerContent = module.exports; }'

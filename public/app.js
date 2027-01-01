@@ -38,7 +38,7 @@ function connect() {
 }
 function leaveLocal() {
   es?.close(); es = null; clearTimeout(retry); sess = S = prev = null; lost = false; store.set('bunker', null);
-  setUrl('/'); closeModal(); home();
+  setUrl('/bunker'); closeModal(); home();
 }
 function enter(r) {
   sess = { room: r.room, token: r.token }; store.set('bunker', JSON.stringify(sess));
@@ -60,6 +60,7 @@ function home() {
   const join = `<div class="join"><label>Бөлме коды<input class="code" id="code" inputmode="numeric" maxlength="4" autocomplete="off" value="${invited ? code : ''}"></label>
     <button class="btn ${invited ? '' : 'alt'}" type="submit">Ойынға кіру</button></div>`;
   app.innerHTML = `<main class="home">
+    <a class="games" href="/">← Басқа ойындар</a>
     <div class="hero">${DOOR}<h1>Бункер</h1><p class="lead">Апат болды, ал бункерде топтың жартысына ғана орын бар. Кім кіреді?</p></div>
     <form id="f"><label>Атың<input id="name" maxlength="16" autocomplete="given-name" value="${esc(store.get('bunkerName'))}"></label>
       ${invited ? join + create : create + join}</form>

@@ -23,6 +23,7 @@ input.code{font:600 28px/1 var(--head);letter-spacing:.16em}
 .x{background:none;border:0;min-width:44px;min-height:44px;color:var(--dim);font-size:15px}.x:hover{color:var(--text);text-decoration:underline}
 
 .home{background:radial-gradient(90% 460px at 50% -60px,#a5342799,#4a1c1a88 45%,transparent);max-width:none;padding:max(20px,env(safe-area-inset-top)) max(20px,calc(50vw - 480px)) 48px;display:grid;gap:26px}
+.games{grid-column:1/-1;justify-self:start;display:inline-flex;align-items:center;min-height:44px;margin-bottom:-14px;color:var(--text);text-underline-offset:4px}
 .hero{text-align:center;display:grid;justify-items:center}.door{width:min(74vw,350px);filter:drop-shadow(0 20px 30px #000a)}
 .wheel{transform-origin:200px 200px;animation:spin 1.8s cubic-bezier(.3,0,.2,1)}@keyframes spin{from{transform:rotate(-200deg)}}
 .home h1{font-size:clamp(76px,22vw,120px);font-weight:700;line-height:1;margin-top:4px}.lead{font-size:18px;color:var(--dim);max-width:32ch;margin-top:8px}

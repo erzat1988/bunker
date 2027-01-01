@@ -5,6 +5,7 @@ const path = require('path');
 const crypto = require('crypto');
 const qrcode = require('qrcode-generator');
 const { Room } = require('./game');
+const { mountPana } = require('./pana/server.cjs');
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
@@ -65,6 +66,7 @@ function readBody(req) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (/^\/pana(?:[/?]|$)/.test(req.url)) return pana.handler(req, res);
   const url = new URL(req.url, 'http://x');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -116,7 +118,9 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
-    const f = files.get(url.pathname === '/' ? '/index.html' : url.pathname);
+    // Басты бетте ойын таңдалады. Бұрын жіберілген /?room=1234 сілтемелері мен QR-кодтар бірден «Бункерді» ашады.
+    const page = url.pathname === '/bunker' || (url.pathname === '/' && url.searchParams.has('room')) ? '/index.html' : url.pathname === '/' ? '/games.html' : url.pathname;
+    const f = files.get(page);
     if (f && (req.method === 'GET' || req.method === 'HEAD')) {
       res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': f.type === 'font/woff2' ? 'public, max-age=31536000' : 'no-cache' });
       return res.end(req.method === 'HEAD' ? undefined : f.body);
@@ -127,4 +131,5 @@ const server = http.createServer(async (req, res) => {
     if (!res.headersSent) json(res, 400, { error: e.user ? e.message : 'Қате сұрау' }); else res.end();
   }
 });
+const pana = mountPana(server, { base: '/pana', clientDir: path.join(__dirname, 'pana', 'client') });
 server.listen(PORT, process.env.HOST || '0.0.0.0', () => console.log(`Бункер: http://localhost:${PORT}`));
