@@ -56479,7 +56479,7 @@ var { Server, Namespace, Socket } = import_dist.default;
 // shared/types.ts
 var TRAITS = ["profession", "experience", "character", "hobby", "item", "secret"];
 var LIMITS = {
-  minPlayers: 4,
+  minPlayers: 3,
   maxPlayers: 12,
   nameMin: 2,
   nameMax: 16,
@@ -56922,7 +56922,8 @@ var Room = class {
   }
   get seats() {
     if (this.phase !== "lobby") return this.gameSeats;
-    const auto = Math.floor(Math.max(this.players.length, LIMITS.minPlayers) / 2);
+    const count = Math.max(this.players.length, LIMITS.minPlayers);
+    const auto = count === 3 ? 2 : Math.floor(count / 2);
     return Math.min(this.customSeats ?? auto, this.seatsMax);
   }
   start(id) {
