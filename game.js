@@ -1,6 +1,7 @@
 'use strict';
 const crypto = require('crypto');
 const C = require('./content');
+const { INTRO_TOTAL } = require('./public/intro');
 
 const TYPE_KEYS = Object.keys(C.TYPES);
 const ROUNDS = 5;
@@ -32,7 +33,7 @@ class Room {
     this.onChange = onChange || (() => {});
     this.players = [];
     this.hostId = null;
-    this.settings = { speak: 60, discuss: 120 };
+    this.settings = { speak: 60, discuss: 120, intro: 'all' };
     this.locked = false;
     this.phase = 'lobby';
     this.log = [];
@@ -110,7 +111,8 @@ class Room {
     if (sec) { this.timer = setTimeout(() => this.expire(), sec * 1000); this.timer.unref?.(); }
   }
   expire() {
-    if (this.phase === 'deal') this.startRound();
+    if (this.phase === 'intro') this.setPhase('deal', DEAL);
+    else if (this.phase === 'deal') this.startRound();
     else if (this.phase === 'speak') this.nextTurn();
     else if (this.phase === 'discuss') this.afterDiscuss();
     else if (this.phase === 'vote') this.tally();
@@ -149,7 +151,8 @@ class Room {
     this.event = null;
     this.eventN = this.eventN || 0;
     this.say(`Ойын басталды: ${n} адам, бункерде ${this.capacity} орын`);
-    this.setPhase('deal', DEAL);
+    if (this.settings.intro === 'off') this.setPhase('deal', DEAL);
+    else this.setPhase('intro', INTRO_TOTAL);
     this.changed();
   }
   startRound() {
@@ -323,6 +326,7 @@ class Room {
       case 'settings': {
         needHost();
         if ([30, 60, 90].includes(m.speak)) this.settings.speak = m.speak;
+        if (['all', 'host', 'off'].includes(m.intro)) this.settings.intro = m.intro;
         if ([60, 120, 180, 300].includes(m.discuss)) this.settings.discuss = m.discuss;
         break;
       }
@@ -349,7 +353,7 @@ class Room {
       case 'skip':
         needHost();
         // step — кеш келген басу келесі кезеңді өткізіп жібермеуі үшін
-        if (m.step !== this.step() || !['speak', 'discuss', 'result'].includes(this.phase)) return;
+        if (m.step !== this.step() || !['intro', 'speak', 'discuss', 'result'].includes(this.phase)) return;
         return this.expire();
       case 'vote': {
         if (this.phase !== 'vote' || !p.inGame || !p.alive) throw err('Қазір дауыс бере алмайсың');
@@ -363,6 +367,7 @@ class Room {
         needHost();
         if (this.phase !== 'final') throw err('Ойын әлі аяқталған жоқ');
         this.setPhase('lobby');
+        this.settings.intro = 'off'; // бұл топ ережені естіп қойды
         this.players = this.players.filter((x) => !x.left);
         for (const x of this.players) { x.inGame = x.alive = false; if (!x.online) x.seen = Date.now(); }
         this.log = []; break;
@@ -384,7 +389,7 @@ class Room {
     };
     if (this.phase === 'lobby') return v;
     Object.assign(v, {
-      types: C.TYPES, round: this.round, rounds: ROUNDS, plan: this.plan, capacity: this.capacity, startCount: this.startCount,
+      introTotal: INTRO_TOTAL, types: C.TYPES, round: this.round, rounds: ROUNDS, plan: this.plan, capacity: this.capacity, startCount: this.startCount,
       cat: { name: this.cat.name, text: this.cat.text, months: this.cat.months, left: this.cat.left },
       facts: this.facts.map((f, i) => (i < this.round || this.phase === 'final' ? f.text : null)),
       toElim: this.toElim, speaker: this.speaker, opened: this.opened, order: this.order, event: this.event,

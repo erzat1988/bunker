@@ -53,7 +53,7 @@ function onState() {
 
 // ---- беттер ----
 function home() {
-  T.unmount();
+  T.unmount(); Intro.unmount();
   const code = new URLSearchParams(location.search).get('room') || '';
   const invited = /^\d{4}$/.test(code);
   const create = `<button class="btn ${invited ? 'alt' : ''}" type="button" data-do="create">Жаңа ойын ашу</button>`;
@@ -89,6 +89,8 @@ function lobby() {
     ${h ? `<button class="btn alt" data-do="lock">${S.locked ? 'Бөлмені ашу' : 'Бөлмені жабу'}</button><p class="dim">${S.locked ? `Бөлме жабық. Тек осы ${S.players.length} адам ойнайды, басқа ешкім кіре алмайды.` : 'Бәрің жиналған соң бөлмені жапсаң, бөтен адам кіре алмайды.'}</p>` : S.locked ? '<p class="dim">Бөлме жабық, жаңа адам кіре алмайды.</p>' : ''}
     ${h ? `<div class="sets"><label>Сөйлеу уақыты<select data-set="speak">${[30, 60, 90].map((v) => opt(v, S.settings.speak, v + ' секунд')).join('')}</select></label>
       <label>Талқылау уақыты<select data-set="discuss">${[60, 120, 180, 300].map((v) => opt(v, S.settings.discuss, v / 60 + ' минут')).join('')}</select></label></div>
+      <label>Ережені дауыстап түсіндіру<select data-set="intro">${[['all', 'Барлық телефонда'], ['host', 'Тек менің телефонымда'], ['off', 'Түсіндірмей бастау']].map(([v, t]) => opt(v, S.settings.intro, t)).join('')}</select></label>
+      ${S.settings.intro === 'all' ? '<p class="dim">Бәрің бір бөлмеде отырсаңдар, дауыс жаңғырмауы үшін «Тек менің телефонымда» дегенді таңда.</p>' : ''}
       <button class="btn" data-do="start" ${ok ? '' : 'disabled'}>${ok ? 'Карта таратып, бастау' : `Тағы ${S.min - n} адам керек`}</button>`
     : `<p>${ok ? `Жүргізуші ${esc(P(S.host).name)} ойынды бастағанша күт.` : `Бастау үшін тағы ${S.min - n} адам керек.`}</p>`}
   </div><div><h2 style="margin-bottom:12px">Ойыншылар</h2><ul class="names">${S.players.map((p) => `<li class="${p.online ? '' : 'off'}"><span>${esc(p.name)}</span>
@@ -112,6 +114,9 @@ function finalView() {
 }
 function render() {
   if (!S) return;
+  if (S.phase === 'intro') return Intro.update();
+  Intro.unmount();
+  if (S.phase === 'lobby') Intro.load();
   if (!['lobby', 'final'].includes(S.phase)) return T.update();
   T.unmount();
   const act0 = document.activeElement, key = act0?.dataset?.do && [act0.dataset.do, act0.dataset.id];
@@ -242,7 +247,7 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-do]'); if (b && !b.disabled) actions[b.dataset.do](b.dataset);
 });
 document.addEventListener('submit', (e) => { e.preventDefault(); go(/^\d{4}$/.test($('#code').value.trim()) ? 'join' : 'create'); });
-document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (k) act('settings', { [k]: +e.target.value }); });
+document.addEventListener('change', (e) => { const k = e.target.dataset.set; if (k) act('settings', { [k]: k === 'intro' ? e.target.value : +e.target.value }); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeModal(); });
 document.addEventListener('visibilitychange', () => { if (!document.hidden && sess && (!es || es.readyState === 2 || lost)) connect(); });
 // Ойын кезінде сервер ұйықтап қалмауы үшін

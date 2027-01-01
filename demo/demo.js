@@ -38,7 +38,9 @@
     join() { throw Object.assign(new Error('Бұл сынақ нұсқасы: «Жаңа ойын ашу» батырмасын бас'), { user: true }); },
     act(m) { if (!room || !me) throw new Error('Бөлме жоқ'); room.act(me, m); if (m.type === 'leave') reset(); return { ok: true }; },
   };
+  const realFetch = window.fetch.bind(window);
   window.fetch = async (url, o) => {
+    if (!url.startsWith('/api/')) return realFetch(url, o);
     try { const j = api[url.split('/').pop()](JSON.parse(o.body)); return { ok: true, json: async () => j }; }
     catch (e) { if (!e.user) console.error(e); return { ok: false, json: async () => ({ error: e.message }) }; }
   };

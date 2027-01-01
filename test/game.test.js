@@ -81,6 +81,8 @@ test('ережелер: ерте бастау, бөтен кезек, өзіне
   r.setOnline(r.join('Үшінші'), true);
   assert.throws(() => r.act(r.players[1], { type: 'start' }), /жүргізуші/);
   r.act(r.players[0], { type: 'start' });
+  assert.equal(r.phase, 'intro');
+  r.act(r.players[0], { type: 'skip', step: r.step() });
   assert.equal(r.phase, 'deal');
   r.expire();
   const other = r.players.find((p) => p.id !== r.speaker);
@@ -114,4 +116,16 @@ test('үш адамда екі орын; жабық бөлмеге бөтен а
   assert.ok(r.byToken(p.token));
   r.act(r.players[0], { type: 'lock', on: false });
   assert.ok(r.join('Бөтен'));
+});
+
+test('ереже бір рет түсіндіріледі, өшіруге болады', () => {
+  const r = make(4);
+  r.act(r.players[0], { type: 'settings', intro: 'off' });
+  r.act(r.players[0], { type: 'start' });
+  assert.equal(r.phase, 'deal');
+  r.finish();
+  r.settings.intro = 'host';
+  r.act(r.players[0], { type: 'again' });
+  assert.equal(r.settings.intro, 'off');
+  r.destroy();
 });
