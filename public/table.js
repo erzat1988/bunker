@@ -70,8 +70,26 @@ const T = {
     }
     if (!me.alive || (S.mine && this.sel && !this.handKeys().includes(this.sel))) { this.sel = null; this.aim = false; }
 
+    if (old && (old.phase !== phase || old.round !== S.round || (mineTurn && old.speaker !== S.me))) this.announce(old);
     this.bunk(); this.drawStage(); this.seats(); this.layout(); this.drawHand(); this.say(); this.ctl();
     if (phase === 'result' && (fresh || old?.phase !== 'result')) this.countVotes();
+  },
+
+  // Кезең ауысқанын бүкіл экранға хабарлау
+  announce(old) {
+    const mine = S.phase === 'speak' && S.speaker === S.me, me = P(S.me);
+    let a = null;
+    if (S.phase === 'speak' && S.round !== old.round) a = [`${S.round}-айналым басталды`, mine ? 'Бірінші сен бастайсың. Картаңды таста!' : `Бірінші болып ${P(S.speaker).name} бастайды`];
+    else if (mine) a = ['Сенің кезегің!', 'Картаңды үстелге таста'];
+    else if (S.phase === 'discuss') a = ['Талқылау басталды', S.toElim ? 'Кім артық? Ойларыңды айтыңдар' : 'Бұл айналымда ешкім шықпайды'];
+    else if (S.phase === 'vote') a = [S.revote ? 'Қайта дауыс беру' : 'Дауыс беру басталды', me.alive && me.inGame ? 'Жетоныңды артық ойыншыға қой' : 'Ойыншылар дауыс беріп жатыр'];
+    if (!a) return;
+    document.querySelector('.news')?.remove();
+    const el = document.createElement('div');
+    el.className = `news ${mine ? 'hot' : ''}`; el.setAttribute('role', 'status');
+    el.innerHTML = `<b>${esc(a[0])}</b><span>${esc(a[1])}</span>`;
+    $('#game').append(el); if (!mine) sfx.gong();
+    setTimeout(() => el.remove(), 2400);
   },
 
   // ---- үстел ортасы ----
@@ -96,7 +114,7 @@ const T = {
     if (S.phase === 'speak') {
       const p = P(S.speaker);
       if (S.opened && p.last && p.cards?.[p.last]) return { id: p.id + p.last + S.round, owner: p.id, key: p.last, html: face(p.last, S.types[p.last], p.cards[p.last]), name: p.name, from: this.spot(p.id) };
-      return { id: 'wait' + S.speaker, board: S.speaker === S.me ? '<p>Картаңды осында таста</p>' : `<p>${esc(p.name)} карта таңдап жатыр</p>`, slot: true };
+      return { id: 'wait' + S.speaker, board: S.speaker === S.me ? '<p class="go">Картаңды осында таста!</p>' : `<p class="go"><span>${esc(p.name)},</span> картаңды таста!</p>`, slot: true };
     }
     if (S.phase === 'discuss') return { id: 'disc', board: `<h3>${S.toElim ? 'Кім артық?' : 'Танысып алыңдар'}</h3><p>${S.toElim ? `Талқылаудан кейін ${S.toElim} адам бункерден шығады` : 'Бұл айналымда ешкім шықпайды'}</p>` };
     if (S.phase === 'vote') return { id: 'vote' + S.voted.length, board: `<h3>Кім сыртта қалады?</h3><p>Жетон қойғаны: ${S.voted.length} / ${S.players.filter((p) => p.alive).length}</p>` };
@@ -258,10 +276,10 @@ const T = {
     else if (S.phase === 'vote') h = `<span class="chip drag" id="mychip" ${S.myVote ? 'hidden' : ''}></span><p>${S.myVote ? 'Жетоның қойылды. Басқа ойыншыны басып, ауыстыра аласың' : 'Жетонды ойыншыға сүйреп апар немесе ойыншыны бас'}</p>`;
     else if (this.aim) h = '<p><b>Кімге қолданасың?</b> Ойыншыны бас</p><button class="btn small alt" data-do="unaim">Болдырмау</button>';
     else if (this.sel === 'special') h = `<p>${esc(S.mine.special.text)}</p>${this.canPlay('special') ? '<button class="btn small" data-do="play">Қолдану</button>' : ''}`;
-    else if (this.sel && this.canOpen(this.sel)) h = '<p>Жоғары сүйреп таста</p><button class="btn small" data-do="play">Үстелге ашу</button>';
+    else if (this.sel && this.canOpen(this.sel)) h = '<p class="go">Жоғары сүйреп таста!</p><button class="btn small" data-do="play">Үстелге ашу</button>';
     else if (S.phase === 'speak' && S.speaker === S.me) {
-      h = S.opened ? '<p>Неге дәл сен керексің? Дәлелде</p><button class="btn small" data-do="done">Сөзім бітті</button>'
-        : `<p>${S.round === 1 && !S.mine.cards.prof.open ? 'Бірінші айналымда мамандығыңды аш' : 'Бір картаңды таңдап, үстелге таста'}</p>`;
+      h = S.opened ? '<p>Неге дәл сен керексің? Дәлелде</p><button class="btn small next" data-do="done">Сөзім бітті</button>'
+        : `<p class="go">${S.round === 1 && !S.mine.cards.prof.open ? 'Мамандығыңды үстелге таста!' : 'Бір картаңды үстелге таста!'}</p>`;
     } else if (this.sel) h = '<p>Бұл картаны әзірге тек сен көресің</p>';
     else h = '<p class="dim">Картаңды көру үшін басып тұрып, саусағыңды жүргіз</p>';
     if (this.patch('say', h)) this.bindChip();
@@ -281,7 +299,7 @@ const T = {
   },
   ctl() {
     const t = !isHost() ? '' : S.phase === 'speak' && S.speaker !== S.me ? 'Кезекті өткізу' : S.phase === 'discuss' ? (S.toElim ? 'Дауыс беруге көшу' : 'Келесі айналым') : S.phase === 'result' && this.showResult ? 'Әрі қарай' : '';
-    this.patch('ctl', t ? `<button class="btn small alt" data-do="skip">${t}</button>` : '');
+    this.patch('ctl', t ? `<button class="btn ${S.phase === 'speak' ? 'small alt' : 'next'}" data-do="skip">${t}</button>` : '');
   },
 
   // ---- ойыншының карталарын қарау ----

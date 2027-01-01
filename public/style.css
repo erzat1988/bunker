@@ -124,4 +124,17 @@ background:var(--paper),linear-gradient(155deg,#f6ecd8,#dccba9);box-shadow:inset
 .dots{display:flex;gap:8px;margin:6px 0 14px}.dots i{width:26px;height:4px;border-radius:2px;background:#fff3}.dots .past{background:#dbb56b99}.dots .cur{background:var(--gold)}
 #introCtl{min-height:52px;display:grid;place-items:center;text-align:center}
 @media(max-height:700px){.cap{font-size:16px;min-height:6em}}
+
+/* айрықша ескертулер */
+.go{font:600 21px/1.2 var(--head);color:#ff6a50!important;text-shadow:0 1px 3px #000}
+.board .go{font-size:clamp(20px,calc(var(--z)*1.75),30px);animation:beat 1.1s ease-in-out infinite}.go span{color:#f3ebe0;display:block;font-size:.8em}
+.board.slot{background:#140c0bd9!important;border-color:#ff6a50}.dragging .slot{background:#3a130ce6!important}
+@keyframes beat{50%{opacity:.62}}
+.btn.next{font-size:19px;min-height:58px;padding:10px 28px;width:auto;justify-self:stretch;animation:glow 1.3s ease-in-out infinite}.btn.small.next{font-size:16px;min-height:48px;padding:8px 18px}#ctl .btn.next{font-size:18px;min-height:50px;padding:8px 22px;white-space:nowrap}
+.stage:has(.note)+#ctl{visibility:hidden}.board.slot{min-width:128px;padding:6px}
+@keyframes glow{0%,100%{box-shadow:0 2px 0 #6b4f20,0 0 0 0 #ffd98c00}50%{box-shadow:0 2px 0 #6b4f20,0 0 0 5px #ffd98c66,0 0 30px #ffd98caa}}
+.news{position:absolute;left:0;right:0;top:34%;z-index:18;pointer-events:none;text-align:center;padding:20px 16px;display:grid;gap:6px;background:#0d0808f2;border-block:3px solid var(--gold);animation:news 2.4s both}
+.news b{font:700 clamp(34px,9vw,56px)/1.05 var(--head);color:var(--gold)}.news span{font-size:18px;font-weight:600}
+.news.hot{background:#a92f22f7;border-color:#fff3df}.news.hot b{color:#fff}
+@keyframes news{0%{opacity:0;transform:scaleY(.2)}10%,84%{opacity:1;transform:none}100%{opacity:0}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}

@@ -38,7 +38,7 @@ const Intro = {
       this.tickT = setInterval(() => this.tick(), 120);
       this.load();
     }
-    const h = isHost() ? '<button class="btn alt" data-do="skip">Өткізіп, ойынды бастау</button>' : `<p class="dim">${S.settings.intro === 'host' ? 'Дауыс жүргізушінің телефонынан шығады' : 'Жүргізуші ережені өткізіп жібере алады'}</p>`;
+    const h = isHost() ? '<button class="btn next" data-do="skip">Өткізіп, ойынды бастау</button>' : `<p class="dim">${S.settings.intro === 'host' ? 'Дауыс жүргізушінің телефонынан шығады' : 'Жүргізуші ережені өткізіп жібере алады'}</p>`;
     if (this.ctlH !== h || !$('#introCtl').innerHTML) { this.ctlH = h; $('#introCtl').innerHTML = h; }
     this.tick();
   },

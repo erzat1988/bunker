@@ -70,7 +70,7 @@ const server = http.createServer(async (req, res) => {
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('Content-Security-Policy', "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:");
   try {
-    if (url.pathname === '/healthz') return json(res, 200, { ok: true });
+    if (url.pathname === '/healthz') return json(res, 200, { ok: true, playing: [...rooms.values()].filter((r) => !['lobby', 'final'].includes(r.phase) && r.players.some((p) => p.online)).length });
 
     if (url.pathname === '/api/events') {
       const room = rooms.get(url.searchParams.get('room'));

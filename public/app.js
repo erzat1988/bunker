@@ -91,7 +91,7 @@ function lobby() {
       <label>Талқылау уақыты<select data-set="discuss">${[60, 120, 180, 300].map((v) => opt(v, S.settings.discuss, v / 60 + ' минут')).join('')}</select></label></div>
       <label>Ережені дауыстап түсіндіру<select data-set="intro">${[['all', 'Барлық телефонда'], ['host', 'Тек менің телефонымда'], ['off', 'Түсіндірмей бастау']].map(([v, t]) => opt(v, S.settings.intro, t)).join('')}</select></label>
       ${S.settings.intro === 'all' ? '<p class="dim">Бәрің бір бөлмеде отырсаңдар, дауыс жаңғырмауы үшін «Тек менің телефонымда» дегенді таңда.</p>' : ''}
-      <button class="btn" data-do="start" ${ok ? '' : 'disabled'}>${ok ? 'Карта таратып, бастау' : `Тағы ${S.min - n} адам керек`}</button>`
+      <button class="btn ${ok ? 'next' : ''}" data-do="start" ${ok ? '' : 'disabled'}>${ok ? 'Карта таратып, бастау' : `Тағы ${S.min - n} адам керек`}</button>`
     : `<p>${ok ? `Жүргізуші ${esc(P(S.host).name)} ойынды бастағанша күт.` : `Бастау үшін тағы ${S.min - n} адам керек.`}</p>`}
   </div><div><h2 style="margin-bottom:12px">Ойыншылар</h2><ul class="names">${S.players.map((p) => `<li class="${p.online ? '' : 'off'}"><span>${esc(p.name)}</span>
     <span class="dim">${[p.id === S.me && 'сен', p.id === S.host && 'жүргізуші', !p.online && 'байланыс жоқ'].filter(Boolean).join(', ')}</span>
@@ -105,7 +105,7 @@ function finalView() {
   const rest = S.players.filter((p) => p.inGame && !p.alive);
   return `<main class="final"><div><p class="dim">Аман қалу мүмкіндігі</p><p class="big">${r.chance}%</p><h2 style="margin-top:14px">${r.verdict}</h2>
     <p style="margin-top:8px">${esc(S.cat.name)}, ${S.cat.months} ай. Бункерге кіргендер: ${esc(team.map((p) => p.name).join(', '))}.</p></div>
-    ${isHost() ? '<button class="btn" data-do="again">Қайта ойнау</button>' : '<p class="dim">Жүргізуші жаңа ойын ашқанша күт.</p>'}
+    ${isHost() ? '<button class="btn next" data-do="again">Қайта ойнау</button>' : '<p class="dim">Жүргізуші жаңа ойын ашқанша күт.</p>'}
     <ul class="checks">${r.checks.map((c) => `<li class="${c.ok ? '' : 'no'}"><span class="m" aria-hidden="true">${c.ok ? '✓' : '✕'}</span><div><b>${c.title}${c.vital ? ' (бұл апатта өте маңызды)' : ''}</b><p>${c.text}</p>${c.src.length ? `<small>${esc(c.src.join(', '))}</small>` : ''}</div></li>`).join('')}
     ${r.ill.length ? `<li class="no"><span class="m" aria-hidden="true">✕</span><div><b>Ауыр науқас</b><p>Емдейтін ештеңе жоқ, ал ауырып жүргендер: ${esc(r.ill.join(', '))}</p></div></li>` : ''}</ul>
     <h2>Бункерге кіргендер</h2>${team.map(teamRow).join('')}
@@ -188,6 +188,7 @@ const sfx = {
   turn() { if (!this.ready()) return; const t = this.ctx.currentTime; this.tone(t, 523, 0.25, 0.16, 'triangle'); this.tone(t + 0.14, 784, 0.4, 0.16, 'triangle'); },
   lift() { if (!this.ready()) return; this.hiss(this.ctx.currentTime, 0.05, 2400, 4800, 0.14); },
   chip() { if (!this.ready()) return; const t = this.ctx.currentTime; for (const [d, f, v] of [[0, 2300, 0.2], [0.035, 1750, 0.14], [0.08, 2050, 0.07]]) { this.tone(t + d, f, 0.045, v, 'triangle'); this.hiss(t + d, 0.015, 5000, 3000, v); } },
+  gong() { if (!this.ready()) return; const t = this.ctx.currentTime; this.tone(t, 196, 0.9, 0.22, 'triangle', 190); this.tone(t, 392, 0.6, 0.1, 'sine', 386); },
   door() { if (!this.ready()) return; const t = this.ctx.currentTime; this.tone(t, 110, 0.7, 0.5, 'sine', 42); this.hiss(t, 0.3, 500, 120, 0.7, 0.6); },
   join() { if (this.ready()) this.tone(this.ctx.currentTime, 660, 0.12, 0.1, 'triangle', 880); },
 };
