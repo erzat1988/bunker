@@ -1,8 +1,11 @@
 'use strict';
 const crypto = require('crypto');
 const qrcode = require('qrcode-generator');
+const fs = require('fs');
+const nodePath = require('path');
 const META = require('../public/party/meta');
-const GAMES = Object.fromEntries(Object.keys(META).map((s) => [s, require('./games/' + s)]));
+const daily = require('./daily');
+const GAMES = Object.fromEntries(Object.keys(META).filter((s) => !META[s].solo).map((s) => [s, require('./games/' + s)]));
 const { err } = require('./util');
 
 const rooms = new Map();
@@ -75,6 +78,7 @@ async function handler(req, res, url) {
   }
   if (req.method !== 'POST') return json(res, 404, { error: 'Табылмады' });
   const m = await readBody(req);
+  if (path === 'daily') return json(res, 200, daily.play(m));
   if (path === 'create') {
     if (!Object.hasOwn(GAMES, m.game)) throw err('Мұндай ойын жоқ');
     if (rooms.size >= 500) throw err('Сервер бос емес, кейінірек көріңіз');
@@ -95,6 +99,14 @@ async function handler(req, res, url) {
   json(res, 404, { error: 'Табылмады' });
 }
 const playing = () => [...rooms.values()].filter((r) => r.running() && r.players.some((p) => p.online)).length;
-// Әр ойын беті бір үлгіден жасалады, тек аты мен сипаттамасы бөлек
-const pages = (tpl) => new Map(Object.entries(META).map(([slug, g]) => ['/' + slug, tpl.replaceAll('{{slug}}', slug).replaceAll('{{name}}', g.name).replaceAll('{{lead}}', `${g.lead} ${g.min}–${g.max} адам.`)]));
-module.exports = { handler, pages, playing, GAMES };
+const count = (g) => (g.solo ? 'Бір адам' : g.min === g.max ? `${g.min} адам` : `${g.min}–${g.max} адам`);
+const style = (g) => `--a:${g.color.a};--on:${g.color.on};--b:${g.color.b}`;
+// Әр ойын беті бір үлгіден жасалады. Ойынның өз файлы (ui/<slug>.js) болса, сол ғана қосылады.
+const pages = (tpl) => new Map(Object.entries(META).map(([slug, g]) => {
+  const own = fs.existsSync(nodePath.join(__dirname, '../public/party/ui', slug + '.js')) ? `ui/${slug}` : 'games';
+  return ['/' + slug, tpl.replaceAll('{{slug}}', slug).replaceAll('{{name}}', g.name).replaceAll('{{lead}}', `${g.lead} ${count(g)}.`).replace('{{style}}', style(g)).replace('{{ui}}', [...(g.uses || []), own].map((f) => `<script src="/party/${f}.js"></script>\n`).join(''))];
+}));
+// Басты беттегі ойын карталары
+const tiles = (html) => html.replace(/<!--(top|duo)-->/g, (_, group) => Object.entries(META).filter(([, g]) => g.group === group).map(([slug, g]) => `<a class="g s" style="${style(g)}" href="/${slug}">
+  <img src="/party/art/${slug}.svg" alt="" width="120" height="120"><h2>${g.name}</h2><p>${g.lead}</p><p class="meta">${count(g)}</p></a>`).join('\n'));
+module.exports = { handler, pages, tiles, playing, GAMES };

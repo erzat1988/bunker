@@ -12,7 +12,9 @@ npm test
 - `game.js`: ойын ережесі. `server.js`: HTTP және SSE сервері. `public/table.js`: ойын үстелі, `public/app.js`: қалған беттер мен дыбыс.
 - `public/intro.js`: ойын алдындағы ереже көрсетілімі, дауысы `public/audio/` ішінде.
 - `public/games.html`: басты бет, ойын таңдау. `/bunker` — «Бункер», `/pana` — «Пана». Ескі `/?room=1234` сілтемелері бірден «Бункерді» ашады.
-- `party/` және `public/party/`: «Сал да тап», «Артық сөз», «Кіммін?», «Бір әріп», «Сурет тізбегі». Сөздер `party/words.js`, ережелер мен баптаулар `public/party/meta.js`, ортақ бөлме `party/room.js`, әр ойынның барысы `party/games/`, беттері `public/party/games.js` ішінде.
+- `party/` және `public/party/`: он екі шағын ойын. Сөздер `party/words.js`, ережелер мен баптаулар `public/party/meta.js`, ортақ бөлме `party/room.js`, әр ойынның барысы `party/games/`, беттері `public/party/games.js` және `public/party/ui/` ішінде.
+- «Күннің сөзі»: жауаптар `party/dict/kun-sozi.txt`, қабылданатын сөздер `party/dict/bes-arip.txt` (hunspell-kk, MPL/LGPL/GPL).
+- «Картадан тап»: орындар `party/places.js`, карта `public/party/map.json` (Natural Earth, қоғамдық игілік). Фото қосу үшін `public/party/places/<id>.jpg` салып, авторын `party/photos.json` ішіне жазыңыз: `{"k01":{"by":"…","lic":"…"}}`.
 - `pana/`: «Пана» ойынының дайын жинағы. Оны қолмен өзгертпеңіз: бастапқы коды `erzat1988/claude-code-project` репозиторийінде, сол жерде `npm run build:embed` арқылы жиналады.
 - Бөлмелер сервер жадында сақталады, сервер қайта қосылса, жүріп жатқан ойындар жойылады. Сондықтан тек бір дана (instance) іске қосыңыз.
 - Қаріптер: Golos Text және Oswald (SIL Open Font License).

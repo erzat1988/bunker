@@ -142,3 +142,76 @@ test('кешіккен сұрау келесі кезеңге түспейді',
   const { r, ps } = room('artyq-soz', 4), seq = r.seq; r.expire();
   const p = r.get(r.order[0]); r.act(p, { type: 'clue', text: 'х', seq }); assert.equal(r.clues.length, 0); r.destroy();
 });
+
+test('Жасырын бөлме: орын жасырын ойыншыға көрінбейді, дауыс пен болжам', () => {
+  const { r, ps } = room('jasyryn-bolme', 4, { rounds: 3 });
+  const spy = () => r.get(r.spy), crew = () => ps.filter((p) => p.id !== r.spy);
+  const s = { ...r.view(spy()).g, all: [] }; assert.ok(s.spy && !JSON.stringify(s).includes(r.place));
+  assert.equal(crew().filter((p) => r.view(p).g.place === r.place && !r.view(p).g.spy).length, 3);
+  ps.forEach((p) => r.act(p, { type: 'ok' }));
+  while (r.phase === 'ask') {
+    const a = r.get(r.cur.from), b = ps.find((p) => p !== a);
+    if (a !== spy()) assert.throws(() => r.act(a, { type: 'ask', to: b.id, text: r.place + 'да ма?' }), /атын айтуға/);
+    r.act(a, { type: 'ask', to: b.id, text: 'Қалайсың?' }); r.act(a, { type: 'reply', text: 'бөтен' }); assert.equal(r.phase, 'reply'); r.act(b, { type: 'reply', aloud: true });
+  }
+  assert.equal(r.log.length, 4); assert.equal(r.phase, 'vote');
+  const x = crew()[0]; ps.forEach((p) => r.act(p, { type: 'vote', id: p === spy() ? x.id : r.spy })); assert.equal(r.res.how, 'caught');
+  r.expire(); r.expire(); const before = spy().score; assert.throws(() => r.act(spy(), { type: 'guess', place: 'Ай' })); r.act(crew()[0], { type: 'guess', place: r.place }); assert.equal(r.phase, 'ask');
+  r.act(spy(), { type: 'guess', place: r.place }); assert.equal(r.res.how, 'guessed'); assert.equal(spy().score, before + 3); r.destroy();
+});
+test('Шын ба, ойдан ба?: шын жауап алдын ала шықпайды, ұпай', () => {
+  const { r, ps } = room('shyn-ba', 3, { rounds: 5 });
+  assert.ok(!json(r, ps[0]).includes(r.truth)); assert.throws(() => r.act(ps[0], { type: 'lie', text: r.truth.toUpperCase() + '.' }), /тым ұқсас/);
+  ps.forEach((p, i) => r.act(p, { type: 'lie', text: ['мүлде бөтен жауап', 'Мүлде бөтен жауап.', 'зымыран отыны'][i] }));
+  assert.equal(r.phase, 'pick'); assert.ok(r.opts.length >= 4); assert.ok(!json(r, ps[0]).includes('real'));
+  const k = (f) => r.opts.findIndex(f); assert.throws(() => r.act(ps[0], { type: 'pick', k: k((o) => o.by.includes(ps[0].id)) }), /өз жауабың/);
+  r.act(ps[0], { type: 'pick', k: k((o) => o.real) }); r.act(ps[1], { type: 'pick', k: k((o) => o.by.includes(ps[2].id)) }); r.act(ps[2], { type: 'pick', k: k((o) => o.by.includes(ps[0].id)) });
+  assert.deepEqual(ps.map((p) => p.score), [3, 1, 1]); r.destroy();
+});
+test('Бір ишара: қайталанған ишара өшеді, сөз жауап берушіге көрінбейді', () => {
+  const { r, ps } = room('bir-ishara', 4, { laps: 1 }); r.word = 'домбыра';
+  const s = r.get(r.solver), o = ps.filter((p) => p !== s); assert.ok(!json(r, s).includes('домбыра'));
+  assert.throws(() => r.act(o[0], { type: 'clue', text: 'домбырашы' })); assert.throws(() => r.act(o[0], { type: 'clue', text: 'екі сөз' }));
+  r.act(o[0], { type: 'clue', text: 'Аспап' }); r.act(o[1], { type: 'clue', text: 'аспап' }); r.act(o[2], { type: 'clue', text: 'күй' });
+  assert.equal(r.phase, 'guess'); assert.equal(r.view(s).g.list.filter((c) => c.dup).length, 2); assert.ok(!json(r, s).toLowerCase().includes('аспап'));
+  r.act(s, { type: 'guess', text: 'Домбыра' }); assert.equal(r.team, 1); while (r.phase !== 'final') r.expire(); assert.equal(r.hist.length, 4); r.destroy();
+});
+test('Кеме іздеу: орналасу, жасырын кеме, тигенде қайта ату, жеңіс', () => {
+  const F = require('../public/party/fleet');
+  for (let i = 0; i < 200; i++) assert.ok(F.valid(F.random()));
+  assert.ok(!F.valid(F.random().map(() => [0, 0, 1, 0])));
+  const { r, ps } = room('keme-izdeu', 2); assert.throws(() => r.join('Үшінші'), /толы/);
+  ps.forEach((p) => r.act(p, { type: 'fleet', fleet: F.random(), done: true })); assert.equal(r.phase, 'fire');
+  const a = r.get(r.turn), b = ps.find((p) => p !== a); assert.equal(r.view(a).g.foeFleet.length, 0);
+  const cells = b.fleet.flatMap((s) => F.cells(s).map(([x, y]) => y * 10 + x)); assert.equal(cells.length, 20);
+  const miss = Array.from({ length: 100 }, (_, i) => i).find((i) => !cells.includes(i));
+  r.act(a, { type: 'fire', cell: miss }); assert.equal(r.turn, b.id); r.act(a, { type: 'fire', cell: cells[0] }); assert.equal(a.shots[cells[0]], '.'); r.expire(); assert.equal(r.turn, a.id);
+  cells.forEach((c, i) => { assert.equal(r.turn, a.id); r.act(a, { type: 'fire', cell: c }); if (i === 3) assert.equal(r.view(a).g.foeFleet.length, 1); });
+  assert.equal(r.phase, 'final'); assert.equal(r.victor, a.id); r.destroy();
+});
+test('Төрттік: төрт бағытта жеңіс, толған баған, қарсылас шықса жеңіс', () => {
+  const { line } = require('../party/games/torttik');
+  const B = (l) => { const b = Array(42).fill('.'); l.forEach((i) => { b[i] = '0'; }); return b.join(''); };
+  assert.equal(line(B([35, 36, 37, 38]), 36).length, 4); assert.ok(line(B([14, 21, 28, 35]), 14)); assert.ok(line(B([14, 22, 30, 38]), 30)); assert.ok(line(B([17, 23, 29, 35]), 17)); assert.equal(line(B([4, 5, 6, 7]), 5), null);
+  const { r, ps } = room('torttik', 2, { rounds: 3 }); const a = r.get(r.turn), b = ps.find((p) => p !== a);
+  for (let i = 0; i < 3; i++) { r.act(a, { type: 'drop', col: 0 }); r.act(a, { type: 'drop', col: 0 }); r.act(b, { type: 'drop', col: 1 }); } r.act(a, { type: 'drop', col: 0 });
+  assert.equal(r.phase, 'result'); assert.equal(a.score, 1); ps.forEach((p) => r.act(p, { type: 'ok' })); assert.equal(r.turn, b.id);
+  r.act(a, { type: 'leave' }); assert.equal(r.phase, 'final'); assert.equal(r.victor, b.id); r.destroy();
+  const q = room('torttik', 2).r; q.expire(); q.expire(); q.expire(); assert.equal(q.phase, 'final'); q.destroy();
+});
+test('Картадан тап: жақын адам көп ұпай алады, жалғыз ойнауға болады', () => {
+  const { dist } = require('../party/games/kartadan-tap'); assert.ok(Math.abs(dist({ lat: 51.13, lon: 71.43 }, { lat: 43.24, lon: 76.9 }) - 970) < 15);
+  const { r, ps } = room('kartadan-tap', 2, { area: 3 }); const g = r.view(ps[0]).g; assert.ok(!g.place && !json(r, ps[0]).includes(r.place.name));
+  r.act(ps[0], { type: 'pin', lat: r.place.lat, lon: r.place.lon, done: true }); assert.ok(!json(r, ps[1]).includes('"lat"')); r.act(ps[1], { type: 'pin', lat: r.place.lat - 3, lon: r.place.lon, done: true });
+  assert.equal(r.phase, 'show'); assert.equal(ps[0].score, 1000); assert.ok(ps[1].score < 900); r.expire(); assert.equal(r.place.r, 'world'); r.destroy();
+  const o = room('kartadan-tap', 1); while (o.r.phase !== 'final') o.r.expire(); assert.equal(o.r.round, 6);
+  for (const p of require('../party/places')) assert.ok(p.r === 'kz' ? p.lat > 40 && p.lat < 56 && p.lon > 46 && p.lon < 88 : true, p.name);
+});
+test('Күннің сөзі: белгілеу, күн ауысуы, сөз ерте шықпайды', () => {
+  const D = require('../party/daily');
+  assert.deepEqual(D.mark('балта', 'алтын'), [0, 1, 1, 1, 0]); assert.deepEqual(D.mark('қазан', 'қазақ'), [2, 2, 2, 2, 0]);
+  const t = Date.UTC(2027, 0, 1, 18, 59); assert.equal(D.today(t) + 1, D.today(t + 60e3));
+  const w = D.wordOf(D.today()), other = D.ANSWERS.find((x) => x !== w);
+  assert.equal(D.play({ guesses: [other] }).word, undefined); assert.ok(D.play({ guesses: [other, w] }).won); assert.equal(D.play({ guesses: Array(6).fill(other) }).word, w);
+  assert.throws(() => D.play({ guesses: ['ыыыыы'] }), /сөздікте жоқ/); assert.throws(() => D.play({ guesses: [5] })); assert.ok(D.ANSWERS.every((x) => [...x].length === 5) && new Set(D.ANSWERS).size === D.ANSWERS.length);
+});

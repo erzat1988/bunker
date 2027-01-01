@@ -10,7 +10,7 @@ const party = require('./party');
 
 const PORT = process.env.PORT || 3000;
 const PUB = path.join(__dirname, 'public');
-const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg' };
+const MIME = { '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.woff2': 'font/woff2', '.svg': 'image/svg+xml', '.mp3': 'audio/mpeg', '.jpg': 'image/jpeg', '.json': 'application/json; charset=utf-8' };
 const files = new Map();
 (function load(dir) {
   for (const f of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -19,9 +19,10 @@ const files = new Map();
     else files.set('/' + path.relative(PUB, full).split(path.sep).join('/'), { body: fs.readFileSync(full), type: MIME[path.extname(f.name)] || 'application/octet-stream' });
   }
 })(PUB);
-// Бес шағын ойынның беттері: /sal-da-tap, /artyq-soz, /kimmin, /bir-arip, /suret-tizbegi
+// Шағын ойындардың беттері мен басты беттегі карталары public/party/meta.js тізімінен жасалады
 for (const [p, html] of party.pages(files.get('/party/page.html').body.toString())) files.set(p, { body: html, type: MIME['.html'] });
 files.delete('/party/page.html');
+files.get('/games.html').body = party.tiles(files.get('/games.html').body.toString());
 
 const rooms = new Map();
 const streams = new Map(); // token -> Set<res>
@@ -127,7 +128,7 @@ const server = http.createServer(async (req, res) => {
     const page = url.pathname === '/bunker' || (url.pathname === '/' && url.searchParams.has('room')) ? '/index.html' : url.pathname === '/' ? '/games.html' : url.pathname;
     const f = files.get(page);
     if (f && (req.method === 'GET' || req.method === 'HEAD')) {
-      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': f.type === 'font/woff2' ? 'public, max-age=31536000' : 'no-cache' });
+      res.writeHead(200, { 'Content-Type': f.type, 'Cache-Control': f.type === 'font/woff2' || f.type === 'image/jpeg' ? 'public, max-age=31536000' : 'no-cache' });
       return res.end(req.method === 'HEAD' ? undefined : f.body);
     }
     json(res, 404, { error: 'Табылмады' });

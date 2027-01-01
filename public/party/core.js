@@ -11,6 +11,7 @@ const setUrl = (u) => { try { history.replaceState(null, '', u); } catch {} };
 let sess = null, S = null, prev = null, es = null, endAt = 0, lost = false, retry = null, pad = null, screenKey = null;
 const UI = {}; // ойындар беті games.js ішінде
 const DO = {}; // батырма әрекеттері
+const SEND = {}; // ерекше жіберілетін формалар
 
 async function post(path, body) {
   let r, j;
@@ -66,9 +67,10 @@ function home(mode) {
       : '<div class="picks"><button class="btn" data-do="openForm">Бөлме ашу</button><button class="btn alt" data-do="joinForm">Бөлмеге кіру</button></div>';
   app.innerHTML = `<main class="home ${mode ? 'formed' : ''}"><a class="games" href="/">← Басқа ойындар</a>
     <div class="hero"><img class="emblem" src="/party/art/${SLUG}.svg" alt="" width="220" height="220"><h1>${META.name}</h1><p class="lead">${META.lead}</p></div>${body}
-    <section class="rules"><h2>Қалай ойналады</h2><p class="dim">${META.min}–${META.max} адам. Әркім өз телефонынан кіреді.</p>${rulesList()}</section></main>`;
+    <section class="rules"><h2>Қалай ойналады</h2><p class="dim">${crowd()}</p>${rulesList()}</section></main>`;
   if (mode) { const c = $('#code'); (c && !c.value ? c : $('#name').value ? null : $('#name'))?.focus(); }
 }
+const crowd = () => `${META.min === META.max ? META.min : `${META.min}–${META.max}`} адам. ${META.min === 1 ? 'Бөлме ашып, жалғыз ойнай бересің немесе достарыңды шақырасың.' : 'Әркім өз телефонынан кіреді.'}`;
 const rulesList = () => `<ol>${META.rules.map((r) => `<li>${r}</li>`).join('')}</ol>`;
 
 // ---- бөлме ----
@@ -145,7 +147,7 @@ const chatHtml = () => S.chat.map((c) => (c.sys ? `<p class="good">${esc(c.text)
 const chatBox = (ph) => `<div class="feed" data-slot="chat" role="log" aria-label="Чат"></div><form class="line" data-send="chat"><input name="t" maxlength="160" autocomplete="off" autocapitalize="off" enterkeyhint="send" placeholder="${ph}" aria-label="${ph}"><button class="btn">Жіберу</button></form>`;
 const readyBtn = (label) => (S.watching ? '' : S.g.ok?.[S.me] ? '<p class="wait">Қалғандарын күтіп отырмыз…</p>' : `<button class="btn" data-do="ok">${label}</button>`);
 const ranks = (gain) => { let place = 0, last = null; return `<ol class="rank">${inGame().sort((a, b) => b.score - a.score).map((p, i) => { if (p.score !== last) { place = i + 1; last = p.score; } return `<li class="${p.id === S.me ? 'me' : ''}"><i>${place}</i><span>${esc(p.name)}</span>${gain ? `<small>${gain[p.id] ? '+' + gain[p.id] : ''}</small>` : ''}<b>${p.score}</b></li>`; }).join('')}</ol>`; };
-const winners = () => { const l = inGame(), top = Math.max(...l.map((p) => p.score)); const w = l.filter((p) => p.score === top); return top > 0 ? `<p class="dim">${w.length > 1 ? 'Жеңімпаздар' : 'Жеңімпаз'}</p><p class="win">${w.map((p) => esc(p.name)).join(', ')}</p>` : '<p class="win">Ойын аяқталды</p>'; };
+const winners = () => { const l = inGame(); if (l.length === 1) return `<p class="dim">Ұпайың</p><p class="win">${l[0].score}</p>`; const top = Math.max(...l.map((p) => p.score)); const w = l.filter((p) => p.score === top); return top > 0 ? `<p class="dim">${w.length > 1 ? 'Жеңімпаздар' : 'Жеңімпаз'}</p><p class="win">${w.map((p) => esc(p.name)).join(', ')}</p>` : '<p class="win">Ойын аяқталды</p>'; };
 // Уақыт аяқталғанда жартылай жауап жоғалмауы үшін жазған не салған дүние үздіксіз сақталады
 function saver(fn, ms) { let t = null; const run = () => { clearTimeout(t); t = null; fn(); }; return { soon() { t ??= setTimeout(run, ms); }, stop() { clearTimeout(t); t = null; }, now: run }; }
 const pics = new Map();
@@ -194,7 +196,7 @@ document.addEventListener('submit', async (e) => {
     try { enter(f.dataset.mode === 'create' ? await post('create', { game: SLUG, name }) : await post('join', { room: $('#code').value.trim(), name })); } catch (x) { toast(x.message); b.disabled = false; }
   } else if (f.dataset.send) {
     const i = f.elements.t, t = i.value.trim(); if (!t) return;
-    i.value = ''; const ok = f.dataset.send === 'chat' ? await act('chat', { text: t }) : await move(f.dataset.send, { text: t });
+    i.value = ''; const ok = SEND[f.dataset.send] ? await SEND[f.dataset.send](t) : f.dataset.send === 'chat' ? await act('chat', { text: t }) : await move(f.dataset.send, { text: t });
     if (!ok && i.isConnected && !i.value) i.value = t;
   }
 });
@@ -202,6 +204,7 @@ document.addEventListener('submit', async (e) => {
 const fitView = () => { document.documentElement.style.setProperty('--vh', (visualViewport?.height || innerHeight) + 'px'); if (document.activeElement?.closest?.('.fixed')) scrollTo(0, 0); };
 visualViewport?.addEventListener('resize', fitView); addEventListener('resize', fitView); fitView();
 addEventListener('DOMContentLoaded', () => {
+  if (META.solo) return UI[SLUG].solo();
   const room = new URLSearchParams(location.search).get('room'); let s = null;
   try { s = JSON.parse(store.get('party')); } catch {}
   if (s && s.game === SLUG && (!room || room === s.room)) enter(s); else home();
