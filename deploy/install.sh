@@ -60,7 +60,8 @@ After=network.target
 [Service]
 User=bunker
 WorkingDirectory=$APP
-Environment=NODE_ENV=production HOST=127.0.0.1 PORT=$PORT
+Environment=NODE_ENV=production HOST=127.0.0.1 PORT=$PORT DATA_DIR=/var/lib/bunker
+StateDirectory=bunker
 ExecStart=$NODE/bin/node server.js
 Restart=always
 RestartSec=2

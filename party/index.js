@@ -7,6 +7,10 @@ const META = require('../public/party/meta');
 const daily = require('./daily');
 const GAMES = Object.fromEntries(Object.keys(META).filter((s) => !META[s].solo).map((s) => [s, require('./games/' + s)]));
 const { err } = require('./util');
+const { Globus, dataDir } = require('./globus');
+const globus = new Globus(nodePath.join(dataDir(), 'globus.json'));
+// Render мен systemd серверді SIGTERM арқылы тоқтатады: соңғы ұпайлар жазылып үлгеруі керек
+for (const s of ['SIGTERM', 'SIGINT']) process.once(s, () => { globus.flush(); process.exit(0); });
 
 const rooms = new Map();
 const streams = new Map(); // token -> Set<res>
@@ -78,6 +82,9 @@ async function handler(req, res, url) {
   }
   if (req.method !== 'POST') return json(res, 404, { error: 'Табылмады' });
   const m = await readBody(req);
+  if (path === 'globus/start') return json(res, 200, globus.start(m));
+  if (path === 'globus/answer') return json(res, 200, globus.answer(m));
+  if (path === 'globus/top') return json(res, 200, globus.top(typeof m.token === 'string' ? m.token : ''));
   if (path === 'daily') return json(res, 200, daily.play(m));
   if (path === 'create') {
     if (!Object.hasOwn(GAMES, m.game)) throw err('Мұндай ойын жоқ');
@@ -98,7 +105,7 @@ async function handler(req, res, url) {
   }
   json(res, 404, { error: 'Табылмады' });
 }
-const playing = () => [...rooms.values()].filter((r) => r.running() && r.players.some((p) => p.online)).length;
+const playing = () => [...rooms.values()].filter((r) => r.running() && r.players.some((p) => p.online)).length + globus.playing();
 const count = (g) => (g.solo ? 'Бір адам' : g.min === g.max ? `${g.min} адам` : `${g.min}–${g.max} адам`);
 const style = (g) => `--a:${g.color.a};--on:${g.color.on};--b:${g.color.b}`;
 // Әр ойын беті бір үлгіден жасалады. Ойынның өз файлы (ui/<slug>.js) болса, сол ғана қосылады.
