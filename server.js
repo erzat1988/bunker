@@ -124,6 +124,8 @@ const server = http.createServer(async (req, res) => {
       }
     }
 
+    // Сайттан алынған ойындардың ескі сілтемелері басты бетке апарады
+    if (url.pathname === '/keme-izdeu' || url.pathname === '/torttik') { res.writeHead(302, { Location: '/' }); return res.end(); }
     // Басты бетте ойын таңдалады. Бұрын жіберілген /?room=1234 сілтемелері мен QR-кодтар бірден «Бункерді» ашады.
     const page = url.pathname === '/bunker' || (url.pathname === '/' && url.searchParams.has('room')) ? '/index.html' : url.pathname === '/' ? '/games.html' : url.pathname;
     const f = files.get(page);

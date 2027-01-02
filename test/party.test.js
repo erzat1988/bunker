@@ -176,29 +176,6 @@ test('Бір ишара: қайталанған ишара өшеді, сөз ж
   assert.equal(r.phase, 'guess'); assert.equal(r.view(s).g.list.filter((c) => c.dup).length, 2); assert.ok(!json(r, s).toLowerCase().includes('аспап'));
   r.act(s, { type: 'guess', text: 'Домбыра' }); assert.equal(r.team, 1); while (r.phase !== 'final') r.expire(); assert.equal(r.hist.length, 4); r.destroy();
 });
-test('Кеме іздеу: орналасу, жасырын кеме, тигенде қайта ату, жеңіс', () => {
-  const F = require('../public/party/fleet');
-  for (let i = 0; i < 200; i++) assert.ok(F.valid(F.random()));
-  assert.ok(!F.valid(F.random().map(() => [0, 0, 1, 0])));
-  const { r, ps } = room('keme-izdeu', 2); assert.throws(() => r.join('Үшінші'), /толы/);
-  ps.forEach((p) => r.act(p, { type: 'fleet', fleet: F.random(), done: true })); assert.equal(r.phase, 'fire');
-  const a = r.get(r.turn), b = ps.find((p) => p !== a); assert.equal(r.view(a).g.foeFleet.length, 0);
-  const cells = b.fleet.flatMap((s) => F.cells(s).map(([x, y]) => y * 10 + x)); assert.equal(cells.length, 20);
-  const miss = Array.from({ length: 100 }, (_, i) => i).find((i) => !cells.includes(i));
-  r.act(a, { type: 'fire', cell: miss }); assert.equal(r.turn, b.id); r.act(a, { type: 'fire', cell: cells[0] }); assert.equal(a.shots[cells[0]], '.'); r.expire(); assert.equal(r.turn, a.id);
-  cells.forEach((c, i) => { assert.equal(r.turn, a.id); r.act(a, { type: 'fire', cell: c }); if (i === 3) assert.equal(r.view(a).g.foeFleet.length, 1); });
-  assert.equal(r.phase, 'final'); assert.equal(r.victor, a.id); r.destroy();
-});
-test('Төрттік: төрт бағытта жеңіс, толған баған, қарсылас шықса жеңіс', () => {
-  const { line } = require('../party/games/torttik');
-  const B = (l) => { const b = Array(42).fill('.'); l.forEach((i) => { b[i] = '0'; }); return b.join(''); };
-  assert.equal(line(B([35, 36, 37, 38]), 36).length, 4); assert.ok(line(B([14, 21, 28, 35]), 14)); assert.ok(line(B([14, 22, 30, 38]), 30)); assert.ok(line(B([17, 23, 29, 35]), 17)); assert.equal(line(B([4, 5, 6, 7]), 5), null);
-  const { r, ps } = room('torttik', 2, { rounds: 3 }); const a = r.get(r.turn), b = ps.find((p) => p !== a);
-  for (let i = 0; i < 3; i++) { r.act(a, { type: 'drop', col: 0 }); r.act(a, { type: 'drop', col: 0 }); r.act(b, { type: 'drop', col: 1 }); } r.act(a, { type: 'drop', col: 0 });
-  assert.equal(r.phase, 'result'); assert.equal(a.score, 1); ps.forEach((p) => r.act(p, { type: 'ok' })); assert.equal(r.turn, b.id);
-  r.act(a, { type: 'leave' }); assert.equal(r.phase, 'final'); assert.equal(r.victor, b.id); r.destroy();
-  const q = room('torttik', 2).r; q.expire(); q.expire(); q.expire(); assert.equal(q.phase, 'final'); q.destroy();
-});
 test('Картадан тап: жақын адам көп ұпай алады, жалғыз ойнауға болады', () => {
   const { dist } = require('../party/games/kartadan-tap'); assert.ok(Math.abs(dist({ lat: 51.13, lon: 71.43 }, { lat: 43.24, lon: 76.9 }) - 970) < 15);
   const { r, ps } = room('kartadan-tap', 2, { area: 3 }); const g = r.view(ps[0]).g; assert.ok(!g.place && !json(r, ps[0]).includes(r.place.name));
