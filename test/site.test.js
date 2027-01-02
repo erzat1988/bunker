@@ -25,6 +25,7 @@ test('ойын таңдау, ескі сілтемелер және екі ой�
     assert.match((await get('/' + p + '?room=1234')).text, new RegExp(`data-game="${p}"`));
     assert.equal((await get(`/party/art/${p}.svg`)).status, 200);
   }
+  for (const f of ['day', 'relief']) assert.equal((await get(`/party/earth/${f}.jpg`)).status, 200);
   assert.equal((await get('/party/page.html')).status, 404);
   assert.equal((await get('/panama')).status, 404);
   assert.equal((await get('/pana/../server.js')).status, 404);

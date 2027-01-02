@@ -1,7 +1,67 @@
 'use strict';
 // Бөлмесіз ойын. Сұрақ пен ұпай серверден келеді, мұнда тек глобус салынады.
+// Жердің шынайы беті: NASA Blue Marble суреті (қоғамдық игілік), жер бедері, судағы жылтыр және ауа қабаты.
+// WebGL2 болмаса немесе сурет жүктелмесе, бұрынғы боялған глобус көрінеді.
+const EARTH = `#version 300 es
+precision highp float;
+uniform sampler2D day, rel; uniform vec2 mid, rot; uniform float R, px; out vec4 o;
+const float PI = 3.14159265;
+float hgt(vec2 uv, vec2 dx, vec2 dy) { return textureGrad(rel, uv, dx, dy).r; }
+void main() {
+  vec2 p = (gl_FragCoord.xy - mid) / R; float d = length(p), aa = 1.0 / R;
+  float out_ = max(d - 1.0, 0.0) * R / px, air = exp(-out_ / 7.0) * (1.0 - smoothstep(0.0, 18.0, out_)) * 0.8;
+  vec3 sun = normalize(vec3(-0.45, 0.5, 0.85)), glow = vec3(0.32, 0.62, 1.0);
+  float side = 0.55 + 0.45 * clamp(dot(p / max(d, 1e-4), normalize(sun.xy)), -1.0, 1.0);
+  vec4 sky = vec4(glow * air * side, air * side);
+  if (d > 1.0 + aa) { o = sky; return; }
+  vec3 n = vec3(p, sqrt(max(1.0 - d * d, 0.0))); // көрерменге қараған бағыттар
+  float a = rot.y, y = n.y * cos(a) + n.z * sin(a), z = n.z * cos(a) - n.y * sin(a);
+  float lat = asin(clamp(y, -1.0, 1.0)), lon = atan(n.x, z) + rot.x;
+  vec2 uv = vec2(lon / (2.0 * PI) + 0.5, 0.5 - lat / PI), dx = dFdx(uv), dy = dFdy(uv);
+  dx.x -= round(dx.x); dy.x -= round(dy.x); // 180-меридианда жік қалмауы үшін
+  vec3 c = textureGrad(day, uv, dx, dy).rgb; float water = smoothstep(0.35, 0.75, textureGrad(rel, uv, dx, dy).g);
+  c = pow(c, vec3(0.74)) * 1.08; c = mix(c, c * vec3(0.9, 1.08, 1.12) + vec3(0.0, 0.03, 0.055), water);
+  vec2 e = vec2(1.0 / 2048.0, 1.0 / 1024.0); float cl = max(cos(lat), 0.15);
+  float gx = (hgt(uv + vec2(e.x, 0), dx, dy) - hgt(uv - vec2(e.x, 0), dx, dy)) / cl, gy = hgt(uv - vec2(0, e.y), dx, dy) - hgt(uv + vec2(0, e.y), dx, dy);
+  float relief = clamp(1.0 + (gx - gy) * 2.6, 0.6, 1.45);
+  float light = 0.5 + 0.62 * max(dot(n, sun), 0.0); // көлеңке жағы да анық көрінеді: елді табу керек
+  c *= light * mix(relief, 1.0, water);
+  c += vec3(1.0, 0.95, 0.85) * pow(max(dot(n, normalize(sun + vec3(0, 0, 1))), 0.0), 70.0) * 0.28 * water;
+  c = mix(c, glow * (0.5 + 0.5 * side), pow(1.0 - n.z, 3.0) * 0.6);
+  o = mix(vec4(c, 1.0), sky, smoothstep(1.0 - aa, 1.0 + aa, d));
+}`;
+class Earth {
+  constructor(el, ready) {
+    this.el = el; this.on = false; this.ready = ready; this.img = [];
+    el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); this.on = false; ready(); });
+    el.addEventListener('webglcontextrestored', () => this.init());
+    const load = (src) => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+    this.g = el.getContext('webgl2', { alpha: true, antialias: false }); if (!this.g) return;
+    Promise.all([load('/party/earth/day.jpg'), load('/party/earth/relief.jpg')]).then((l) => { this.img = l; this.init(); }).catch(() => {});
+  }
+  init() {
+    const g = this.g; if (!this.img.length || g.isContextLost()) return;
+    const p = g.createProgram(), sh = (t, s) => { const x = g.createShader(t); g.shaderSource(x, s); g.compileShader(x); g.attachShader(p, x); };
+    sh(g.VERTEX_SHADER, `#version 300 es
+void main() { gl_Position = vec4(vec2(gl_VertexID & 1, gl_VertexID >> 1) * 4.0 - 1.0, 0.0, 1.0); }`); sh(g.FRAGMENT_SHADER, EARTH); g.linkProgram(p);
+    if (!g.getProgramParameter(p, g.LINK_STATUS)) { console.warn(g.getProgramInfoLog(p)); return; }
+    g.useProgram(p); this.u = Object.fromEntries(['mid', 'rot', 'R', 'px', 'day', 'rel'].map((n) => [n, g.getUniformLocation(p, n)]));
+    const ext = g.getExtension('EXT_texture_filter_anisotropic');
+    this.img.forEach((img, i) => {
+      g.activeTexture(g.TEXTURE0 + i); g.bindTexture(g.TEXTURE_2D, g.createTexture()); g.texImage2D(g.TEXTURE_2D, 0, g.RGB, g.RGB, g.UNSIGNED_BYTE, img); g.generateMipmap(g.TEXTURE_2D);
+      g.texParameteri(g.TEXTURE_2D, g.TEXTURE_MIN_FILTER, g.LINEAR_MIPMAP_LINEAR); g.texParameteri(g.TEXTURE_2D, g.TEXTURE_WRAP_T, g.CLAMP_TO_EDGE);
+      if (ext) g.texParameterf(g.TEXTURE_2D, ext.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(8, g.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+    });
+    g.uniform1i(this.u.day, 0); g.uniform1i(this.u.rel, 1); this.on = true; this.ready();
+  }
+  draw(rot, k, r) {
+    const g = this.g, w = this.el.width, h = this.el.height, rad = Math.PI / 180;
+    g.viewport(0, 0, w, h); g.uniform2f(this.u.mid, w / 2, h / 2); g.uniform2f(this.u.rot, -rot[0] * rad, -rot[1] * rad); g.uniform1f(this.u.R, k * r); g.uniform1f(this.u.px, r);
+    g.drawArrays(g.TRIANGLES, 0, 3);
+  }
+}
 class Globe {
-  constructor(el, data, onPick) {
+  constructor(el, back, data, onPick) {
     Object.assign(this, { el, info: data.info, onPick, ctx: el.getContext('2d'), rot: [-67, -35], zoom: 1, marks: {}, labels: [], spin: false });
     this.lod = [data.coarse, data.fine].map((t) => ({
       shapes: Object.entries(t.objects).map(([id, o]) => [id, GEO.feature(t, o)]),
@@ -9,11 +69,12 @@ class Globe {
       coast: GEO.mesh(t, { type: 'GeometryCollection', geometries: Object.values(t.objects) }, (a, b) => a === b),
     }));
     this.proj = GEO.geoOrthographic().clipAngle(90).precision(0.6); this.grat = GEO.geoGraticule10();
+    this.earth = new Earth(back, () => this.draw(!this.spin));
     new ResizeObserver(() => this.size()).observe(el); this.size(); this.events();
   }
   size() {
     const w = this.el.clientWidth, h = this.el.clientHeight; if (!w || !h) return;
-    this.r = Math.min(devicePixelRatio || 1, 2); this.w = w; this.h = h; this.el.width = w * this.r; this.el.height = h * this.r; this.R = Math.min(w, h) / 2 - 8; this.draw(true);
+    this.r = Math.min(devicePixelRatio || 1, 2); this.w = w; this.h = h; this.el.width = w * this.r; this.el.height = h * this.r; this.earth.el.width = this.el.width; this.earth.el.height = this.el.height; this.R = Math.min(w, h) / 2 - 18; this.draw(true);
   }
   // Қозғалып тұрғанда жеңіл контур, тоқтағанда толық контур салынады
   move() { if (!this.raf) this.raf = requestAnimationFrame(() => { this.raf = 0; this.draw(false); }); clearTimeout(this.still); this.still = setTimeout(() => this.draw(true), 140); }
@@ -23,16 +84,27 @@ class Globe {
     this.proj.translate([cx, cy]).scale(k).rotate([this.rot[0], this.rot[1]]).clipExtent([[-20, -20], [this.w + 20, this.h + 20]]);
     const path = (o) => { const p = new Path2D(); GEO.geoPath(this.proj, p)(o); return p; };
     c.setTransform(this.r, 0, 0, this.r, 0, 0); c.clearRect(0, 0, this.w, this.h); c.lineJoin = 'round';
+    const real = this.earth.on, hits = []; this.earth.el.hidden = !real;
+    if (real) {
+      this.earth.draw(this.rot, k, this.r);
+      for (const [id, f] of d.shapes) { if (!fine && !this.marks[id]) continue; const p = path(f); hits.push([id, p]); if (this.marks[id]) { c.globalAlpha = 0.72; c.fillStyle = this.marks[id]; c.fill(p); c.globalAlpha = 1; } }
+      const coast = path(d.coast), borders = path(d.borders), b = Math.min(1.8, 0.9 + this.zoom * 0.12);
+      c.strokeStyle = '#ffffff70'; c.lineWidth = 0.7; c.stroke(coast);
+      c.strokeStyle = '#0009'; c.lineWidth = b + 1.6; c.stroke(borders); c.strokeStyle = '#ffe9a8'; c.lineWidth = b; c.stroke(borders);
+    } else this.paint(c, d, path, hits, cx, cy, k);
+    for (const [id, p] of hits) if (this.marks[id]) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(p); }
+    if (fine) this.hits = hits; else this.hits = null;
+    this.names();
+  }
+  // WebGL жоқ құрылғыға арналған боялған глобус
+  paint(c, d, path, hits, cx, cy, k) {
     c.beginPath(); c.arc(cx, cy, k, 0, 7); c.fillStyle = '#4fa9d8'; c.fill();
     c.strokeStyle = '#ffffff38'; c.lineWidth = 0.7; c.stroke(path(this.grat));
-    const HUE = ['#f6d77a', '#a9d48a', '#f2a78c', '#c9b3e6', '#f4efd9', '#8fd3c4'], hits = [];
+    const HUE = ['#f6d77a', '#a9d48a', '#f2a78c', '#c9b3e6', '#f4efd9', '#8fd3c4'];
     for (const [id, f] of d.shapes) { const p = path(f); hits.push([id, p]); c.fillStyle = this.marks[id] || (id === 'AQ' ? '#fff' : HUE[this.info[id].c]); c.fill(p); }
     c.strokeStyle = '#2b5f7d'; c.lineWidth = 0.8; c.stroke(path(d.coast));
     c.strokeStyle = '#3a2f2a'; c.lineWidth = Math.min(1.9, 1 + this.zoom * 0.12); c.stroke(path(d.borders));
-    for (const [id, p] of hits) if (this.marks[id]) { c.strokeStyle = '#fff'; c.lineWidth = 2.5; c.stroke(p); }
     c.beginPath(); c.arc(cx, cy, k, 0, 7); c.strokeStyle = '#d9f2ff'; c.lineWidth = 2; c.stroke();
-    if (fine) this.hits = hits; else this.hits = null;
-    this.names();
   }
   names() {
     const c = this.ctx, k = this.R * this.zoom; c.font = '700 17px Golos,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; let last = null;
@@ -138,8 +210,8 @@ UI.globus = (() => {
     g = null;
   }
   async function solo() {
-    app.innerHTML = '<main class="globus menu"><a class="games" href="/">← Басқа ойындар</a><header id="ask" aria-live="polite"></header><div class="ball"><canvas id="gl" role="img" aria-label="Глобус: елдердің шекарасы сызылған"></canvas><div class="gzoom"><button data-do="gIn" aria-label="Үлкейту">+</button><button data-do="gOut" aria-label="Кішірейту">−</button></div></div><div id="gp"><h1>Глобус</h1><p class="dim">Карта жүктеліп жатыр…</p></div></main>';
-    try { const r = await fetch('/party/globus.json'); if (!r.ok) throw 0; globe = new Globe($('#gl'), await r.json(), (id) => pick(id ?? undefined)); }
+    app.innerHTML = '<main class="globus menu"><a class="games" href="/">← Басқа ойындар</a><header id="ask" aria-live="polite"></header><div class="ball"><canvas id="earth" aria-hidden="true" hidden></canvas><canvas id="gl" role="img" aria-label="Глобус: елдердің шекарасы сызылған"></canvas><div class="gzoom"><button data-do="gIn" aria-label="Үлкейту">+</button><button data-do="gOut" aria-label="Кішірейту">−</button></div></div><div id="gp"><h1>Глобус</h1><p class="dim">Карта жүктеліп жатыр…</p></div></main>';
+    try { const r = await fetch('/party/globus.json'); if (!r.ok) throw 0; globe = new Globe($('#gl'), $('#earth'), await r.json(), (id) => pick(id ?? undefined)); }
     catch { $('#gp').innerHTML = '<p>Карта жүктелмеді. Интернетті тексер.</p><a class="btn" href="">Қайта көру</a>'; return; }
     menu();
   }

@@ -215,3 +215,8 @@ test('Күннің сөзі: белгілеу, күн ауысуы, сөз ер�
   assert.equal(D.play({ guesses: [other] }).word, undefined); assert.ok(D.play({ guesses: [other, w] }).won); assert.equal(D.play({ guesses: Array(6).fill(other) }).word, w);
   assert.throws(() => D.play({ guesses: ['ыыыыы'] }), /сөздікте жоқ/); assert.throws(() => D.play({ guesses: [5] })); assert.ok(D.ANSWERS.every((x) => [...x].length === 5) && new Set(D.ANSWERS).size === D.ANSWERS.length);
 });
+test('Қазақстан картасында 20 өңір белгіленген, атаулары жазылмаған', () => {
+  const { kz } = require('../public/party/map.json');
+  assert.equal(kz.parts.length, 20); assert.ok(kz.regions.startsWith('M'));
+  for (const [c, p] of kz.parts) { assert.ok(c >= 0 && c < 5); assert.match(p, /^[M\d,.lz -]+$/); }
+});

@@ -1,10 +1,12 @@
 'use strict';
 // Карта: контурлар Natural Earth деректерінен (қоғамдық игілік), ел, қала атаулары жазылмайды
 const HUES = ['#ff5a4e', '#2f6fff', '#a239ca', '#ff9f1c', '#00897b', '#d6246e', '#5d4037', '#3f9b0b', '#0097c4', '#7a5cff', '#b8860b', '#444'];
+const PART = ['#fbe7b2', '#d5e8c0', '#f8d3c0', '#dcd6ee', '#c9e6e0']; // өңірлердің түсі, аты жазылмайды
 class MapView {
   constructor(el, d, onTap) {
     Object.assign(this, { el, d, onTap, ctx: el.getContext('2d'), pins: [], k: 0, x: d.w / 2, y: d.h / 2 });
-    this.p = Object.fromEntries(['land', 'home', 'lakes', 'rivers', 'borders', 'disputed'].filter((k) => d[k]).map((k) => [k, new Path2D(d[k])]));
+    this.p = Object.fromEntries(['land', 'home', 'lakes', 'rivers', 'borders', 'disputed', 'regions'].filter((k) => d[k]).map((k) => [k, new Path2D(d[k])]));
+    this.parts = (d.parts || []).map(([c, p]) => [PART[c], new Path2D(p)]);
     this.ro = new ResizeObserver(() => this.size()); this.ro.observe(el); this.size(); this.events();
   }
   size() {
@@ -30,10 +32,11 @@ class MapView {
     c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#9fd0e6'; c.fillRect(0, 0, this.el.width, this.el.height);
     c.setTransform(k, 0, 0, k, this.el.width / 2 - this.x * k, this.el.height / 2 - this.y * k); c.lineJoin = 'round';
     c.fillStyle = this.p.home ? '#dfe3d2' : '#f2edd9'; c.fill(this.p.land);
-    if (this.p.home) { c.fillStyle = '#fff6d6'; c.fill(this.p.home); }
+    if (this.p.home) { c.fillStyle = '#fff6d6'; c.fill(this.p.home); c.save(); c.clip(this.p.home); for (const [f, p] of this.parts) { c.fillStyle = f; c.fill(p); } c.restore(); }
     if (this.p.rivers) { c.strokeStyle = '#7dbbd8'; c.lineWidth = L(1.3); c.stroke(this.p.rivers); }
     c.fillStyle = '#9fd0e6'; c.fill(this.p.lakes); c.strokeStyle = '#6fa9c4'; c.lineWidth = L(0.7); c.stroke(this.p.lakes); c.stroke(this.p.land);
     c.strokeStyle = '#a89f86'; c.lineWidth = L(0.9); c.stroke(this.p.borders); if (this.p.disputed) { c.setLineDash([L(4), L(4)]); c.stroke(this.p.disputed); c.setLineDash([]); }
+    if (this.p.regions) { c.save(); c.clip(this.p.home); c.strokeStyle = '#8d6a55'; c.lineWidth = L(1.3); c.stroke(this.p.regions); c.restore(); }
     if (this.p.home) { c.strokeStyle = '#b4552d'; c.lineWidth = L(2); c.stroke(this.p.home); }
     c.setTransform(this.r, 0, 0, this.r, 0, 0); c.font = '600 14px Golos,sans-serif'; c.textAlign = 'center';
     const at = (p) => { const [x, y] = this.xy(p.lon, p.lat); return [(x - this.x) * this.k + this.w / 2, (y - this.y) * this.k + this.h / 2]; };
@@ -66,11 +69,12 @@ class MapView {
 UI['kartadan-tap'] = (() => {
   let data = null, map = null, mine = null;
   const color = (id) => HUES[S.players.findIndex((p) => p.id === id) % HUES.length];
-  const frame = '<div class="mapbox"><canvas id="map" class="map" role="img" aria-label="Карта"></canvas><div class="zoom"><button data-do="zin" aria-label="Үлкейту">+</button><button data-do="zout" aria-label="Кішірейту">−</button></div></div>';
+  const frame = '<div class="mapbox"><canvas id="map" class="map" role="img" aria-label="Карта"></canvas><div class="zoom"><button data-do="zin" aria-label="Үлкейту">+</button><button data-do="zout" aria-label="Кішірейту">−</button></div><small class="mapby" hidden></small></div>';
   async function open(after) {
     const key = screenKey;
     try { data ??= await fetch('/party/map.json').then((r) => { if (!r.ok) throw 0; return r.json(); }); } catch { return toast('Карта ашылмады, бетті жаңарт'); }
     const el = $('#map'); if (!el || key !== screenKey) return;
+    if (data[S.g.area].credit) { const by = $('.mapby'); by.textContent = data[S.g.area].credit; by.hidden = false; }
     map = new MapView(el, data[S.g.area], S.phase === 'pin' && !S.watching ? set : null); after();
   }
   const show = () => { map.pins = mine ? [{ ...mine, color: color(S.me) }] : []; map.draw(); };
